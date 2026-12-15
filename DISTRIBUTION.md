@@ -17,3 +17,9 @@ The assembly version matches PetaPoco.Compiled 6.0.683 (6.0.683.0).
 This is the binary compatibility reference. The fork's source baseline is
 the later development commit linked above. Rebuild applications after switching
 distributions and check transitive dependencies for other assembly versions.
+
+PostgreSQL users can opt into BulkInsertAsync and BulkUpdateAsync on Database.
+Use explicit PostgreSqlColumn<T> selectors with Npgsql scalar values. Each call
+participates in a transaction and returns the affected count. See the
+[bulk write contract](https://github.com/bbfh-labs/PetaPoco#postgresql-bulk-writes)
+before using generated keys, triggers or custom conversions.

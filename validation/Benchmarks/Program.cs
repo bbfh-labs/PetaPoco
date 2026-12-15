@@ -22,6 +22,18 @@ static void Measure(string name, Action operation, int count = 100000)
     Console.WriteLine($"{name,-26} {samples[3],10:F1} ns/op {bytes / (7.0 * count),9:F1} B/op");
 }
 
+if (args is ["--mixed"])
+{
+    await MixedProbe.Run();
+    return;
+}
+
+if (args is ["--bulk"])
+{
+    await BulkProbe.Run();
+    return;
+}
+
 var mapper = new StandardMapper();
 using var table = new DataTable();
 table.Columns.Add("Id", typeof(int));
@@ -37,6 +49,8 @@ var read = Factory();
 Measure("metadata lookup", () => PocoData.ForType(typeof(Row), mapper));
 Measure("cached factory + read", () => Factory()(reader));
 Measure("materialize", () => read(reader));
+Measure("typed projection", () => GC.KeepAlive(new Row { Id = reader.GetInt32(0), Name = reader.GetString(1) }));
+Measure("boxed projection", () => GC.KeepAlive(new Row { Id = (int)reader.GetValue(0), Name = (string)reader.GetValue(1) }));
 Measure("SQL generation", () => GC.KeepAlive(Sql.Builder.Select("*").From("events").Where("id=@0", 42).SQL));
 var cs = Environment.GetEnvironmentVariable("PETAPOCO_TEST");
 using var db = new Database(cs ?? "Host=localhost", new PostgreSQLDatabaseProvider());
