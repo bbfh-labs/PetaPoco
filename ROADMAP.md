@@ -19,8 +19,9 @@
 
 - Explicit PostgreSQL array writes now have [transaction checks](validation/Consumer/BulkChecks.cs)
   and [write, pool and mapping measurements](validation/Benchmarks/phase3/README.md).
-  Next, test durable writes with representative indexes, triggers, concurrency,
-  replication and network latency. Evaluate key correlation separately.
+  [Phase 4](validation/Benchmarks/phase4/README.md) measures concurrent committed
+  writes with generated IDs and conflicting upserts. Next, test replication,
+  real network latency, longer contention windows and retry reconciliation.
   Binary COPY remains experimental. It has no per-row RETURNING result.
 - [Generated mapping](validation/Projection) uses a private compiler generator
   and a statically registered PostgreSQL factory. It checks two known join
