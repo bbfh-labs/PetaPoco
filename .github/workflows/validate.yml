@@ -52,6 +52,10 @@ jobs:
           docker compose -f compose.postgres.yml up -d --wait
           set -o pipefail
           ./build.sh | tee validation.log
+          if [[ "$POSTGRES_VERSION" == 18 ]]; then
+            dotnet publish validation/Projection -c Release -r linux-x64 -p:NativeProbe=true -o artifacts/native
+            artifacts/native/Projection
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
