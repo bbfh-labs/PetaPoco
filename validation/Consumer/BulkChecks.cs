@@ -92,6 +92,21 @@ internal static class BulkChecks
             throw new Exception("Update rollback or outer transaction ownership");
         if (await db.BulkUpdateAsync(table, changed, Key, Values) != 257 || Count() != 257)
             throw new Exception("Reuse after rollback");
+        await db.ExecuteAsync("""
+            CREATE TEMP TABLE ambiguous ("Id" int, "select" text);
+            INSERT INTO ambiguous VALUES (1, 'old'), (1, 'old')
+            """);
+        await Expect<DBConcurrencyException>(() => db.BulkUpdateAsync("ambiguous", changed.Take(2), Key, Values.Take(1)));
+        if (db.ExecuteScalar<int>("""SELECT count(*)::int FROM ambiguous WHERE "select"='old' """) != 2)
+            throw new Exception("Ambiguous update committed");
+
+        await db.ExecuteAsync("""CREATE TEMP TABLE late ("Id" int UNIQUE DEFERRABLE INITIALLY DEFERRED)""");
+        await Expect<PostgresException>(() => db.BulkInsertAsync("late", rows.Append(rows[0]), new[] { Key }));
+        if (((ITransactionAccessor)db).Transaction != null || db.ExecuteScalar<int>("SELECT count(*)::int FROM late") != 0)
+            throw new Exception("Deferred failure retained a transaction or data");
+        if (await db.BulkInsertAsync("late", rows, new[] { Key }) != rows.Length)
+            throw new Exception("Failed to recover after commit error");
+
         Console.WriteLine("PASS PostgreSQL bulk insert, update, cancellation, rollback and spans");
     }
 }
