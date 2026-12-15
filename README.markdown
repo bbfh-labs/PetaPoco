@@ -40,6 +40,26 @@ local package hash changes per build, so only solution, projection, upstream and
 graphs use committed locks. Install from an application directory with
 `dotnet add package BBFH.PetaPoco --version 1.0.0-preview.1 --source /absolute/path/to/artifacts`.
 
+## Diagnostics and experiments
+
+On .NET 10, subscribe to `BBFH.PetaPoco` using an ActivityListener or
+OpenTelemetry's `AddSource("BBFH.PetaPoco")`. The client span
+`PetaPoco.command` covers command execution through reader acquisition,
+excluding row enumeration. Failed operations set error status. The library
+does not attach SQL, parameter values, server names or exception messages.
+Avoid duplicate spans when provider instrumentation is already enabled.
+
+The mapping experiment runs with PETAPOCO_TEST. To check only the generated
+projection on Linux x64 with the Native AOT toolchain installed, run
+
+```bash
+dotnet publish validation/Projection -c Release -r linux-x64 -p:NativeProbe=true -o artifacts/native
+artifacts/native/Projection
+```
+
+The native probe uses SDK-specific compiler packs with a separate lock under
+obj/. The ordinary library still requires runtime code generation.
+
 ## PostgreSQL bulk writes
 
 Use explicit column selectors for Npgsql scalar values. For example, given
@@ -78,26 +98,6 @@ int updated = await db.BulkUpdateAsync("public.scans", existingScans,
 - On .NET 10 the existing ActivitySource emits PetaPoco.bulk_insert or
   PetaPoco.bulk_update around the command spans. See the
   [probes and results](validation/Benchmarks/phase3/README.md).
-
-## Diagnostics and experiments
-
-On .NET 10, subscribe to `BBFH.PetaPoco` using an ActivityListener or
-OpenTelemetry's `AddSource("BBFH.PetaPoco")`. The client span
-`PetaPoco.command` covers command execution through reader acquisition,
-excluding row enumeration. Failed operations set error status. The library
-does not attach SQL, parameter values, server names or exception messages.
-Avoid duplicate spans when provider instrumentation is already enabled.
-
-The mapping experiment runs with PETAPOCO_TEST. To check only the generated
-projection on Linux x64 with the Native AOT toolchain installed, run
-
-```bash
-dotnet publish validation/Projection -c Release -r linux-x64 -p:NativeProbe=true -o artifacts/native
-artifacts/native/Projection
-```
-
-The native probe uses SDK-specific compiler packs with a separate lock under
-obj/. The ordinary library still requires runtime code generation.
 
 ## Release
 
