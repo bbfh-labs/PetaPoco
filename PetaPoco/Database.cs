@@ -302,18 +302,28 @@ namespace PetaPoco
         {
             if (_sharedConnectionDepth == 0)
             {
-                _sharedConnection = _factory.CreateConnection();
-                _sharedConnection.ConnectionString = _connectionString;
+                try
+                {
+                    _sharedConnection = _factory.CreateConnection();
+                    _sharedConnection.ConnectionString = _connectionString;
 
-                _sharedConnection = OnConnectionOpening(_sharedConnection);
+                    _sharedConnection = OnConnectionOpening(_sharedConnection);
 
-                if (_sharedConnection.State == ConnectionState.Broken)
-                    _sharedConnection.Close();
+                    if (_sharedConnection.State == ConnectionState.Broken)
+                        _sharedConnection.Close();
 
-                if (_sharedConnection.State == ConnectionState.Closed)
-                    _sharedConnection.Open();
+                    if (_sharedConnection.State == ConnectionState.Closed)
+                        _sharedConnection.Open();
 
-                _sharedConnection = OnConnectionOpened(_sharedConnection);
+                    _sharedConnection = OnConnectionOpened(_sharedConnection);
+                }
+                catch
+                {
+                    var failed = _sharedConnection;
+                    _sharedConnection = null;
+                    failed?.Dispose();
+                    throw;
+                }
 
                 if (KeepConnectionAlive)
                     _sharedConnectionDepth++;
@@ -328,29 +338,39 @@ namespace PetaPoco
             => OpenSharedConnectionAsync(CancellationToken.None);
 
         /// <param name="cancellationToken">A cancellation token that can be used to cancel the operation.</param>
-        /// <inheritdoc cref="IConnection.OpenSharedConnectionAsync(CancellationToken)"/>
+        /// <inheritdoc cref="IConnection.OpenSharedConnectionAsync()"/>
         public async Task OpenSharedConnectionAsync(CancellationToken cancellationToken)
         {
             if (_sharedConnectionDepth == 0)
             {
-                _sharedConnection = _factory.CreateConnection();
-                _sharedConnection.ConnectionString = _connectionString;
-
-                _sharedConnection = OnConnectionOpening(_sharedConnection);
-
-                if (_sharedConnection.State == ConnectionState.Broken)
-                    _sharedConnection.Close();
-
-                if (_sharedConnection.State == ConnectionState.Closed)
+                try
                 {
-                    var con = _sharedConnection as DbConnection;
-                    if (con != null)
-                        await con.OpenAsync(cancellationToken).ConfigureAwait(false);
-                    else
-                        _sharedConnection.Open();
-                }
+                    _sharedConnection = _factory.CreateConnection();
+                    _sharedConnection.ConnectionString = _connectionString;
 
-                _sharedConnection = OnConnectionOpened(_sharedConnection);
+                    _sharedConnection = OnConnectionOpening(_sharedConnection);
+
+                    if (_sharedConnection.State == ConnectionState.Broken)
+                        _sharedConnection.Close();
+
+                    if (_sharedConnection.State == ConnectionState.Closed)
+                    {
+                        var con = _sharedConnection as DbConnection;
+                        if (con != null)
+                            await con.OpenAsync(cancellationToken).ConfigureAwait(false);
+                        else
+                            _sharedConnection.Open();
+                    }
+
+                    _sharedConnection = OnConnectionOpened(_sharedConnection);
+                }
+                catch
+                {
+                    var failed = _sharedConnection;
+                    _sharedConnection = null;
+                    failed?.Dispose();
+                    throw;
+                }
 
                 if (KeepConnectionAlive)
                     _sharedConnectionDepth++;
@@ -449,14 +469,25 @@ namespace PetaPoco
         /// <inheritdoc/>
         public void BeginTransaction()
         {
-            _transactionDepth++;
-
-            if (_transactionDepth == 1)
+            if (_transactionDepth > 0)
             {
-                OpenSharedConnection();
+                _transactionDepth++;
+                return;
+            }
+
+            OpenSharedConnection();
+            try
+            {
                 _transaction = !_isolationLevel.HasValue ? _sharedConnection.BeginTransaction() : _sharedConnection.BeginTransaction(_isolationLevel.Value);
+                _transactionDepth = 1;
                 _transactionCancelled = false;
                 OnBeginTransaction();
+            }
+            catch
+            {
+                _transactionDepth = 0;
+                ReleaseTransaction();
+                throw;
             }
         }
 
@@ -468,28 +499,34 @@ namespace PetaPoco
         /// <inheritdoc/>
         public async Task BeginTransactionAsync(CancellationToken cancellationToken)
         {
-            if (_sharedConnection is DbConnection asyncConn)
+            cancellationToken.ThrowIfCancellationRequested();
+            if (_transactionDepth > 0)
             {
                 _transactionDepth++;
-
-                if (_transactionDepth == 1)
-                {
-                    await OpenSharedConnectionAsync(cancellationToken).ConfigureAwait(false);
-                    _transaction = !_isolationLevel.HasValue
-#if NETSTANDARD2_1 || NET5_0_OR_GREATER
-                        ? await asyncConn.BeginTransactionAsync().ConfigureAwait(false)
-                        : await asyncConn.BeginTransactionAsync(_isolationLevel.Value).ConfigureAwait(false);
-#else
-                        ? _sharedConnection.BeginTransaction()
-                        : _sharedConnection.BeginTransaction(_isolationLevel.Value);
-#endif
-                    _transactionCancelled = false;
-                    OnBeginTransaction();
-                }
+                return;
             }
-            else
+
+            await OpenSharedConnectionAsync(cancellationToken).ConfigureAwait(false);
+            try
             {
-                BeginTransaction();
+                cancellationToken.ThrowIfCancellationRequested();
+#if NETSTANDARD2_1 || NET5_0_OR_GREATER
+                if (_sharedConnection is DbConnection connection)
+                    _transaction = _isolationLevel.HasValue
+                        ? await connection.BeginTransactionAsync(_isolationLevel.Value, cancellationToken).ConfigureAwait(false)
+                        : await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+                else
+#endif
+                    _transaction = _isolationLevel.HasValue ? _sharedConnection.BeginTransaction(_isolationLevel.Value) : _sharedConnection.BeginTransaction();
+                _transactionDepth = 1;
+                _transactionCancelled = false;
+                OnBeginTransaction();
+            }
+            catch
+            {
+                _transactionDepth = 0;
+                ReleaseTransaction();
+                throw;
             }
         }
 #endif
@@ -534,45 +571,72 @@ namespace PetaPoco
 
         private void CleanupTransaction()
         {
-            OnEndTransaction();
+            try
+            {
+                OnEndTransaction();
+                if (_transactionCancelled)
+                    _transaction.Rollback();
+                else
+                    _transaction.Commit();
+            }
+            finally
+            {
+                ReleaseTransaction();
+            }
+        }
 
-            if (_transactionCancelled)
-                _transaction.Rollback();
-            else
-                _transaction.Commit();
-
-            _transaction.Dispose();
+        private void ReleaseTransaction()
+        {
+            var transaction = _transaction;
             _transaction = null;
-
-            CloseSharedConnection();
+            try
+            {
+                transaction?.Dispose();
+            }
+            finally
+            {
+                CloseSharedConnection();
+            }
         }
 
 #if ASYNC
-#pragma warning disable 1998
+#if NETSTANDARD2_1 || NET5_0_OR_GREATER
         private async Task CleanupTransactionAsync()
         {
-#if NETSTANDARD2_1 || NET5_0_OR_GREATER
-            if (_transaction is DbTransaction asyncTrans)
-            {
-                OnEndTransaction();
-
-                if (_transactionCancelled)
-                    await asyncTrans.RollbackAsync().ConfigureAwait(false);
-                else
-                    await asyncTrans.CommitAsync().ConfigureAwait(false);
-
-                _transaction.Dispose();
-                _transaction = null;
-
-                CloseSharedConnection();
-            }
-            else
-#endif
+            if (!(_transaction is DbTransaction transaction))
             {
                 CleanupTransaction();
+                return;
+            }
+
+            try
+            {
+                OnEndTransaction();
+                if (_transactionCancelled)
+                    await transaction.RollbackAsync().ConfigureAwait(false);
+                else
+                    await transaction.CommitAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                _transaction = null;
+                try
+                {
+                    await transaction.DisposeAsync().ConfigureAwait(false);
+                }
+                finally
+                {
+                    CloseSharedConnection();
+                }
             }
         }
-#pragma warning restore 1998
+#else
+        private Task CleanupTransactionAsync()
+        {
+            CleanupTransaction();
+            return Task.CompletedTask;
+        }
+#endif
 #endif
 
         #endregion
@@ -612,7 +676,7 @@ namespace PetaPoco
         }
 
         /// <summary>
-        /// Called immediately before a database connection is opened, and invokes the <see cref="IDatabase.ConnectionOpening"/> event.
+        /// Called immediately before a database connection is opened, and invokes the <see cref="Database.ConnectionOpening"/> event.
         /// </summary>
         /// <remarks>
         /// Override this method to provide custom logging of opening connections, or to provide a proxy IDbConnection.

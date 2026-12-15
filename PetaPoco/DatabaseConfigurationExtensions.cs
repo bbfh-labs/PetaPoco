@@ -416,7 +416,7 @@ namespace PetaPoco
         /// Specifies an event handler to use when a connection is about to be opened.
         /// </summary>
         /// <param name="source">The configuration source.</param>
-        /// <param name="handler">A callback function for handling <see cref="IDatabase.ConnectionOpening"/> events.</param>
+        /// <param name="handler">A callback function for handling <see cref="Database.ConnectionOpening"/> events.</param>
         /// <returns>The original <paramref name="source"/> configuration, to form a fluent interface.</returns>
         public static IDatabaseBuildConfiguration UsingConnectionOpening(this IDatabaseBuildConfiguration source, EventHandler<DbConnectionEventArgs> handler)
         {

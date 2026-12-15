@@ -86,6 +86,28 @@ using (var db = new Database(cs, new PostgreSQLDatabaseProvider()))
     }
     var ids = new NpgsqlParameter { Value = new[] { 1, 2, 3 } };
     Check(db.ExecuteScalar<bool>("SELECT 2 = ANY(@0)", ids), "typed array parameter");
+    var range = new NpgsqlParameter { Value = new NpgsqlTypes.NpgsqlRange<int>(2, true, 5, false) };
+    Check(db.ExecuteScalar<bool>("SELECT @0 = int4range(2, 5)", range), "range bounds");
+    var instant = new DateTime(2000, 2, 29, 23, 59, 59, DateTimeKind.Utc).AddTicks(9999990);
+    Check(db.ExecuteScalar<DateTime>("SELECT @0::timestamptz", instant) == instant, "microsecond UTC boundary");
+    using (var outer = db.GetTransaction())
+    {
+        using (db.GetTransaction()) db.Delete(row);
+        outer.Complete();
+    }
+    Check(db.Exists<Event>(row.Id), "inner abort overrides outer completion");
+    using (var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(150)))
+    {
+        try
+        {
+            await db.ExecuteAsync(timeout.Token, "SELECT pg_sleep(5)");
+            throw new InvalidOperationException("Running command ignored cancellation");
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+        {
+            Check(db.ExecuteScalar<int>("SELECT 1") == 1, "in-flight cancellation and reuse");
+        }
+    }
     Check(db.Delete(row) == 1 && !db.Exists<Event>(row.Id), "delete");
     Check(owned.State == ConnectionState.Open, "shared connection");
 }
@@ -98,6 +120,10 @@ await using (var external = new NpgsqlConnection(cs))
         Check(borrowed.ExecuteScalar<int>("SELECT 1") == 1, "borrowed connection query");
     Check(external.State == ConnectionState.Open, "caller retains connection ownership");
 }
+
+#if !UPSTREAM
+await TransactionChecks.Run(cs);
+#endif
 
 public enum Status { Draft, Live }
 
