@@ -57,6 +57,37 @@ namespace PetaPoco.Tests.Unit.Utilities
             args_dest.ShouldBe(args_src.ToList());
         }
 
+        [Fact]
+        public void DirectBindingAndFallbackMatchOriginalExpansion()
+        {
+            var cases = new (string sql, object[] args)[]
+            {
+                ("select @0, @1, @2", new object[] { null, "string", new byte[] { 1, 2 } }),
+                ("select @1, @0, @1", new object[] { "a", "b" }),
+                ("select @0, @@user", new object[] { 123 }),
+                ("select @0", new object[] { 1, "unused" }),
+                ("select @0", new object[] { Array.Empty<int>() }),
+                ("select @0, @1", new object[] { new[] { 4, 5 }, 6 }),
+                ("select @0, @named", new object[] { 8, new { named = 7 } }),
+                ("select @00, @01", new object[] { 1, 2 }),
+                ("select @0é", new object[] { new Dictionary<string, int> { ["0é"] = 7 } }),
+                ("select @0,@1,@2,@3,@4,@5,@6,@7,@8,@9,@10", Enumerable.Range(0, 11).Cast<object>().ToArray())
+            };
+            foreach (var (sql, args) in cases)
+            {
+                var expected = new List<object>();
+                var rewritten = ParametersHelper.RewriteParameters(sql, args, expected);
+                var actual = new List<object>();
+                Assert.Equal(rewritten, ParametersHelper.ProcessQueryParams(sql, args, actual));
+                Assert.Equal(expected, actual);
+                if (ParametersHelper.CanBindDirectly(sql, args))
+                {
+                    Assert.Equal(sql, rewritten);
+                    Assert.Equal(args, expected);
+                }
+            }
+        }
+
         private void NamedQueryParamsTestHelper(object[] args_src)
         {
             var sql = "select * from foo where a = @first and b = @second";
