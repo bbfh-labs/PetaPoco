@@ -3031,7 +3031,7 @@ namespace PetaPoco
                 {
                     case CommandType.Text:
                         // Perform named argument replacements
-                        if (EnableNamedParams)
+                        if (EnableNamedParams && !ParametersHelper.CanBindDirectly(sql, args))
                         {
                             var newArgs = new List<object>();
                             sql = ParametersHelper.ProcessQueryParams(sql, args, newArgs);
@@ -3397,7 +3397,11 @@ namespace PetaPoco
             OnExecutingCommand(cmd);
 
             _lastSql = cmd.CommandText;
-            _lastArgs = cmd.Parameters.Cast<IDataParameter>().Select(parameter => parameter.Value).ToArray();
+            var parameters = cmd.Parameters;
+            var values = parameters.Count == 0 ? Array.Empty<object>() : new object[parameters.Count];
+            for (int i = 0; i < values.Length; i++)
+                values[i] = ((IDataParameter)parameters[i]).Value;
+            _lastArgs = values;
         }
 
         #endregion

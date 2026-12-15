@@ -37,7 +37,12 @@ namespace PetaPoco.Internal
         /// <param name="paramPrefix">The prefix string.</param>
         /// <returns>The parameter number, converted to a string and appended to the specified prefix.</returns>
         public static string EnsureParamPrefix(this int value, string paramPrefix)
-            => $"{paramPrefix}{value}";
+        {
+            if (value == 0 && paramPrefix == "@")
+                return "@0";
+
+            return $"{paramPrefix}{value}";
+        }
 
         /// <summary>
         /// Ensures that the provided SQL parameter string is prefixed with the specified prefix string.
@@ -64,7 +69,46 @@ namespace PetaPoco.Internal
         /// parameter.</exception>
         public static string ProcessQueryParams(string sql, object[] srcArgs, List<object> destArgs)
         {
-            // TODO: Use same collection type for srcArgs and destArgs (`object[]` vs `List<object>`)
+            if (sql != null && sql.IndexOf('@') < 0)
+                return sql;
+
+            if (destArgs.Count == 0 && CanBindDirectly(sql, srcArgs))
+            {
+                destArgs.AddRange(srcArgs);
+                return sql;
+            }
+
+            return RewriteParameters(sql, srcArgs, destArgs);
+        }
+
+        // Skip rewriting only when it would reproduce the exact input, including
+        // argument order and count. Use the same matcher for escapes and Unicode.
+        internal static bool CanBindDirectly(string sql, object[] args)
+        {
+            if (sql == null || args == null)
+                return false;
+            if (sql.IndexOf('@') < 0)
+                return args.Length == 0;
+#if NET10_0_OR_GREATER
+            if (args.Length > 10)
+                return false;
+
+            int index = 0;
+            foreach (var match in ParamPrefixRegex.EnumerateMatches(sql))
+            {
+                if (index == args.Length || match.Length != 2 ||
+                    sql[match.Index + 1] != '0' + index || args[index].IsEnumerable())
+                    return false;
+                index++;
+            }
+            return index == args.Length;
+#else
+            return false;
+#endif
+        }
+
+        private static string RewriteParameters(string sql, object[] srcArgs, List<object> destArgs)
+        {
             return ParamPrefixRegex.Replace(sql, m =>
             {
                 string param = m.Value.Substring(1);

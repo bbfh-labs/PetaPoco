@@ -99,6 +99,28 @@ namespace PetaPoco.Tests.Unit
         }
 
         [Fact]
+        public void PositionalBindingPreservesExpansionsEscapesAndReordering()
+        {
+            using var cmd = _db.CreateCommand(_conn, "SELECT @@version, @1, @0, @1", new[] { 2, 3 }, 4);
+            Assert.Equal("SELECT @version, @0, @1,@2, @3", cmd.CommandText);
+            Assert.Equal(new object[] { 4, 2, 3, 4 }, cmd.Parameters.Cast<IDataParameter>().Select(p => p.Value));
+            using var unused = _db.CreateCommand(_conn, "SELECT 1", 42);
+            Assert.Empty(unused.Parameters);
+            using var leadingZero = _db.CreateCommand(_conn, "SELECT @00", 42);
+            Assert.Equal("SELECT @0", leadingZero.CommandText);
+            Assert.Throws<ArgumentOutOfRangeException>(() => _db.CreateCommand(_conn, "SELECT @1", 42));
+            Assert.Throws<ArgumentException>(() => _db.CreateCommand(_conn, "SELECT @0suffix", 42));
+        }
+
+        [Fact]
+        public void BuilderRenumbersAcrossFragmentsAndKeepsNulls()
+        {
+            var sql = Sql.Builder.Append("SELECT @0, @1", 1, null).Append("WHERE @0 = @1", 2, 3);
+            Assert.Equal("SELECT @0, @1\nWHERE @2 = @3", sql.SQL);
+            Assert.Equal(new object[] { 1, null, 2, 3 }, sql.Arguments);
+        }
+
+        [Fact]
         public void QueryWithNamedParams_Should_Match()
         {
             var inputSql = "select * from foo where bar=@thing1";
