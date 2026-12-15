@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Shared.props" />
+  <ItemGroup>
+    <PackageReference Include="PetaPoco.Compiled" Version="[6.0.683]" />
+  </ItemGroup>
+</Project>

@@ -5,6 +5,8 @@ extended upstream by Wade Baglin, Aaron Sherber and contributors.
 See [package and attribution notes](DISTRIBUTION.md), [agent conventions](AGENTS.md)
 and [roadmap](ROADMAP.md).
 
+[Compare PostgreSQL client benchmarks](validation/Comparison/README.md) · [Recorded results](validation/Comparison/results/report.md)
+
 The primary runtime is .NET 10 on Linux with PostgreSQL and Npgsql.
 The package also targets .NET Standard 2.0 and 2.1 and retains all providers.
 There are no dedicated .NET Framework binaries.
