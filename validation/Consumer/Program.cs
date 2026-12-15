@@ -124,6 +124,7 @@ await using (var external = new NpgsqlConnection(cs))
 #if !UPSTREAM
 await TransactionChecks.Run(cs);
 await BatchChecks.Run(cs);
+await DiagnosticChecks.Run(cs);
 #endif
 
 public enum Status { Draft, Live }

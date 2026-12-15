@@ -3282,11 +3282,17 @@ namespace PetaPoco
         /// <param name="cmd">The SQL command to execute.</param>
         /// <param name="executionFunction">The function to execute the SQL command and return the result.</param>
         /// <returns>The result of the SQL command execution.</returns>
-        private object CommandHelper(IDbCommand cmd, Func<IDbCommand, object> executionFunction)
+        private T CommandHelper<T>(IDbCommand cmd, Func<IDbCommand, T> executionFunction)
         {
+#if NET10_0_OR_GREATER
+            using var trace = CommandTrace.Start();
+#endif
             DoPreExecute(cmd);
             var result = executionFunction(cmd);
             OnExecutedCommand(cmd);
+#if NET10_0_OR_GREATER
+            trace.Complete();
+#endif
             return result;
         }
 
@@ -3305,7 +3311,7 @@ namespace PetaPoco
             if (cmd is DbCommand dbCommand)
             {
                 var task = CommandHelperAsync(cancellationToken, dbCommand,
-                    async (t, c) => await c.ExecuteReaderAsync(t).ConfigureAwait(false));
+                    (t, c) => c.ExecuteReaderAsync(t));
                 return (IDataReader)await task.ConfigureAwait(false);
             }
             else
@@ -3326,7 +3332,7 @@ namespace PetaPoco
             if (cmd is DbCommand dbCommand)
             {
                 var task = CommandHelperAsync(cancellationToken, dbCommand,
-                    async (t, c) => await c.ExecuteNonQueryAsync(t).ConfigureAwait(false));
+                    (t, c) => c.ExecuteNonQueryAsync(t));
                 return (int)await task.ConfigureAwait(false);
             }
             else
@@ -3347,13 +3353,12 @@ namespace PetaPoco
             if (cmd is DbCommand dbCommand)
             {
                 return CommandHelperAsync(cancellationToken, dbCommand,
-                    async (t, c) => await c.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false));
+                    (t, c) => c.ExecuteScalarAsync(t));
             }
             else
                 return Task.FromResult(ExecuteScalarHelper(cmd));
         }
 
-        // TODO: `CommandHelperAsync(CancellationToken, DbCommand, Func<CancellationToken, DbCommand, Task<object>>` takes DBCommand type; inconsistent with synchronous version `CommandHelper(IDbCommand, Func<IDbCommand, object>)` which uses IDbCommand type (is this intentional?)
 
         /// <summary>
         /// Asynchronously executes an SQL command using the provided function and returns the result.
@@ -3365,11 +3370,17 @@ namespace PetaPoco
         /// A task that represents the asynchronous operation. The task result contains an object containing the result of the SQL command
         /// execution.
         /// </returns>
-        private async Task<object> CommandHelperAsync(CancellationToken cancellationToken, DbCommand cmd, Func<CancellationToken, DbCommand, Task<object>> executionFunction)
+        private async Task<T> CommandHelperAsync<T>(CancellationToken cancellationToken, DbCommand cmd, Func<CancellationToken, DbCommand, Task<T>> executionFunction)
         {
+#if NET10_0_OR_GREATER
+            using var trace = CommandTrace.Start();
+#endif
             DoPreExecute(cmd);
             var result = await executionFunction(cancellationToken, cmd).ConfigureAwait(false);
             OnExecutedCommand(cmd);
+#if NET10_0_OR_GREATER
+            trace.Complete();
+#endif
             return result;
         }
 #endif
