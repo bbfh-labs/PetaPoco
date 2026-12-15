@@ -1,20 +1,45 @@
-<img align="right" alt="PetaPoco Logo" width="128" src="https://raw.githubusercontent.com/CollaboratingPlatypus/PetaPoco/master/Media/Logo2/PetaPocoLogo2_256.png">
+# BBFH.PetaPoco
 
-# Welcome to the official PetaPoco repository
+BBFH Labs maintains this distribution of [Brad Robinson]'s PetaPoco,
+extended upstream by Wade Baglin, Aaron Sherber and contributors.
+See [package and attribution notes](DISTRIBUTION.md), [agent conventions](AGENTS.md)
+and [roadmap](ROADMAP.md).
 
-Originally the brainchild of [Brad Robinson].
+## Build and verify
 
-PetaPoco is maintained and extended by Wade Baglin (@pleb) and Aaron Sherber (@asherber).
+Install the .NET 10 SDK (latest stable 10.0 feature band), Git and Bash.
+Run `./build.sh` or `./build.ps1` (PowerShell 7 and Git for Windows).
+These commands build all library targets, run the modern unit suite and
+pack into artifacts/. The original solution retains legacy test dependencies
+and is outside this path. Use the following for disposable PostgreSQL checks.
 
-## Version 6 - Netstandard 2.0+, 4.0, 4.5+
+```bash
+docker compose -f compose.postgres.yml up -d --wait
+export PETAPOCO_TEST='Host=127.0.0.1;Port=55432;Username=postgres;Password=local;Database=postgres'
+./build.sh
+dotnet run --project validation/Benchmarks -c Release --no-build
+docker compose -f compose.postgres.yml down -v
+```
 
-Read more about the [v6 update](https://github.com/CollaboratingPlatypus/PetaPoco/wiki/V6NetStandard2-0)
+Cloud workers without Docker can use a disposable PostgreSQL 17 instance
+or omit PETAPOCO_TEST for offline database-free tests. PowerShell accepts
+the same connection string via `$env:PETAPOCO_TEST`. The sample restores
+the freshly built package from artifacts/ into an isolated cache. Its
+local package hash changes per build, so only library, unit and benchmark
+graphs use committed locks. Install from an application directory with
+`dotnet add package BBFH.PetaPoco --version 1.0.0-preview.1 --source /absolute/path/to/artifacts`.
 
-PetaPoco is available from: **NuGet [PetaPoco.Compiled](https://www.nuget.org/packages/PetaPoco.Compiled)**
+## Release
 
-|Master|Development|Nuget|
-|:-----|:----------|:----|
-|[![Build status](https://ci.appveyor.com/api/projects/status/1vodaox1reremsvj/branch/master?svg=true)](https://ci.appveyor.com/project/collaboratingplatypus/petapoco/branch/master)|[![Build status](https://ci.appveyor.com/api/projects/status/1vodaox1reremsvj/branch/development?svg=true)](https://ci.appveyor.com/project/collaboratingplatypus/petapoco/branch/development)|[![Nuget Downloads](https://buildstats.info/nuget/PetaPoco.Compiled)](https://www.nuget.org/packages/PetaPoco.Compiled/)|
+Update Version in the library and consumer reference together with package
+notes and upstream SHA. Promote develop to main through review. Tag a main
+commit `bbfh-v<Version>` for validated GitHub Actions artifacts. Protect
+release tags and require reviewers on the azure-artifacts environment.
+For optional publication set its AZURE_FEED_URL and scoped secret AZURE_FEED_PAT
+and explicitly set repository variable APPROVED_AZURE_TAG to that exact tag
+before tagging. Clear it afterward. Never commit feed credentials.
+
+## Upstream reference
 
 ### Documentation
 
@@ -105,7 +130,7 @@ PetaPoco is not the result of just one person's labour, but rather, the product 
 [CodingHorror]:https://web.archive.org/web/20160215051631/subsonicproject.com/docs/CodingHorror
 [XUnit]:https://github.com/xunit/xunit
 [see the docs]:https://github.com/CollaboratingPlatypus/PetaPoco/wiki
-[the contribution guide]:./contributing.md
+[the contribution guide]:./CONTRIBUTING.md
 [Contributing to Open Source on GitHub]:https://guides.github.com/activities/contributing-to-open-source/
 [we have a special place to honour them]:./honourRoll.md
 [fluent configuration]:https://github.com/CollaboratingPlatypus/PetaPoco/wiki/Fluent-Configuration

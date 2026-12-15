@@ -13,7 +13,7 @@ namespace PetaPoco
         internal const string EnableAutoSelect = "EnableAutoSelect";
         internal const string EnableNamedParams = "EnableNamedParams";
 
-#if !NETSTANDARD
+#if NETFRAMEWORK
         internal const string ConnectionStringName = "ConnectionStringName";
 #endif
         internal const string ConnectionString = "ConnectionString";
@@ -110,7 +110,7 @@ namespace PetaPoco
 
         #region Connection Settings
 
-#if !NETSTANDARD
+#if NETFRAMEWORK
         /// <summary>
         /// Specifies a connection string name to be used to locate a connection string. The <see cref="IDatabase.ConnectionString"/> and
         /// <see cref="IDatabase.Provider"/> will be read from the app or web configuration file.

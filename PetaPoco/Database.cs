@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-#if !NETSTANDARD
+#if NETFRAMEWORK
 using System.Configuration;
 #endif
 using System.Data;
@@ -42,7 +42,7 @@ namespace PetaPoco
 
         #region Constructors
 
-#if !NETSTANDARD
+#if NETFRAMEWORK
         /// <summary>
         /// Constructs an instance with default values using the first connection string found in the app/web configuration file.
         /// </summary>
@@ -194,7 +194,7 @@ namespace PetaPoco
             IProvider provider = null;
             IDbConnection connection = null;
             string providerName = null;
-#if !NETSTANDARD
+#if NETFRAMEWORK
             ConnectionStringSettings entry = null;
 #endif
 
@@ -210,7 +210,7 @@ namespace PetaPoco
             {
                 settings.TryGetSetting<string>(DatabaseConfigurationExtensions.ConnectionString, cs => _connectionString = cs);
 
-#if !NETSTANDARD
+#if NETFRAMEWORK
                 if (_connectionString == null)
                 {
                     string connectionStringName = null;
@@ -242,7 +242,7 @@ namespace PetaPoco
                 Initialise(provider, defaultMapper);
             else if (providerName != null)
                 Initialise(DatabaseProvider.Resolve(providerName, false, _connectionString), defaultMapper);
-#if !NETSTANDARD
+#if NETFRAMEWORK
             else if (entry != null)
                 InitialiseFromEntry(entry, defaultMapper);
 #endif
@@ -476,7 +476,7 @@ namespace PetaPoco
                 {
                     await OpenSharedConnectionAsync(cancellationToken).ConfigureAwait(false);
                     _transaction = !_isolationLevel.HasValue
-#if NETSTANDARD2_1
+#if NETSTANDARD2_1 || NET5_0_OR_GREATER
                         ? await asyncConn.BeginTransactionAsync().ConfigureAwait(false)
                         : await asyncConn.BeginTransactionAsync(_isolationLevel.Value).ConfigureAwait(false);
 #else
@@ -551,7 +551,7 @@ namespace PetaPoco
 #pragma warning disable 1998
         private async Task CleanupTransactionAsync()
         {
-#if NETSTANDARD2_1
+#if NETSTANDARD2_1 || NET5_0_OR_GREATER
             if (_transaction is DbTransaction asyncTrans)
             {
                 OnEndTransaction();

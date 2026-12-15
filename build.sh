@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+dotnet restore validation/Unit --locked-mode
+dotnet restore validation/Benchmarks --locked-mode
+dotnet test validation/Unit --no-restore -c Release --logger trx --results-directory artifacts
+dotnet pack PetaPoco --no-restore -c Release -o artifacts
+dotnet build validation/Benchmarks --no-restore -c Release
+if [[ -n "${PETAPOCO_TEST:-}" ]]; then
+  # Never reuse a previously installed copy of the same development version.
+  cache=$(mktemp -d "$PWD/artifacts/consumer-XXXXXXXX")
+  dotnet restore validation/Consumer --packages "$cache"
+  dotnet run --project validation/Consumer --no-restore -c Release
+  if dotnet build validation/Consumer -p:CheckConflict=true -p:RestorePackagesPath="$cache" >artifacts/conflict.log 2>&1; then
+    echo "Expected mixed-package build to fail" >&2
+    exit 1
+  fi
+  grep -q 'error BBFH001' artifacts/conflict.log || { cat artifacts/conflict.log; exit 1; }
+  dotnet restore validation/Consumer --packages "$cache"
+fi

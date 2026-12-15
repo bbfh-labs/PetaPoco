@@ -1,0 +1,12 @@
+# BBFH.PetaPoco
+
+BBFH Labs maintains this Apache-2.0 distribution of [PetaPoco](https://github.com/CollaboratingPlatypus/PetaPoco/tree/86b10d9ec36e81924cd225b9d0c6193f049e5e0a).
+The initial version is 1.0.0-preview.1. BBFH versions follow independent SemVer.
+We added a .NET 10 build alongside .NET Standard 2.0/2.1 and Framework 4.0/4.5.
+
+Remove PetaPoco.Compiled and PetaPoco before installing BBFH.PetaPoco from
+your configured feed. Retain `using PetaPoco;` and your ADO.NET provider.
+SDK PackageReference builds report BBFH001 for mixed dependency graphs.
+Check manually for loose DLLs, packages.config, or suppressed build assets.
+
+See [the repository](https://github.com/bbfh-labs/PetaPoco) for validation and release instructions.
