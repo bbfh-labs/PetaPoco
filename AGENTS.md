@@ -34,7 +34,9 @@ data, secrets and external services in tests.
 
 Review dependency advisories, licenses and lock diffs. Justify additions.
 Refresh intentional changes with `dotnet restore --force-evaluate` on
-PetaPoco.sln, validation/Benchmarks and validation/Upstream. Keep parameters separate from SQL.
+PetaPoco.sln, validation/Benchmarks, validation/Projection and validation/Upstream. Keep parameters separate from SQL.
+Use `dotnet list PetaPoco.sln package --outdated` and check validation
+projects separately. Treat high and critical audit warnings as build failures.
 Never log credentials or sensitive parameter values. Do not publish manually.
 
 Update setup, package notes and roadmap when relevant. Document public APIs.
