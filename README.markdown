@@ -40,6 +40,27 @@ local package hash changes per build, so only solution, projection, upstream and
 graphs use committed locks. Install from an application directory with
 `dotnet add package BBFH.PetaPoco --version 1.0.0-preview.1 --source /absolute/path/to/artifacts`.
 
+## Streaming and lookup behavior
+
+On .NET 10 and .NET Standard 2.1, use the async stream for large reads.
+
+```csharp
+await foreach (var row in db.StreamAsync<Attendee>(
+    "SELECT * FROM attendees WHERE event_id = @0", eventId)
+    .WithCancellation(cancellationToken))
+{
+    await ExportAsync(row, cancellationToken);
+}
+```
+
+Enumeration holds a connection until completion, cancellation or early exit.
+Use one database instance per active operation. Cancellation passed to text
+queries now reaches execution and reader iteration. Async Single and First
+queries retain only the first mapped result while still consuming the reader
+to preserve mapping and error behavior. Use an explicit LIMIT when appropriate.
+
+See [lookup and PostgreSQL batch measurements](validation/Benchmarks/phase2/README.md).
+
 ## Diagnostics and experiments
 
 On .NET 10, subscribe to `BBFH.PetaPoco` using an ActivityListener or
