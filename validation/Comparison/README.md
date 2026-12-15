@@ -8,9 +8,23 @@ No application credentials or existing database are used. Allow several minutes.
 Results, compiler and server image information, CSVs and BenchmarkDotNet logs
 go under a new `artifacts/comparison-*` directory.
 
-See the [recorded results](results/report.md) and [run data](results/runs.csv).
-To regenerate the report without a database, run
-`python3 validation/Comparison/summarize.py validation/Comparison/results`.
+## Consolidated release candidate
+
+The [RC2 report](results/rc2/report.md), [runs](results/rc2/runs.csv),
+[BenchmarkDotNet output](results/rc2/bdn.csv) and [environment](results/rc2/environment.txt)
+cover BBFH.PetaPoco 1.0.0-rc.2 at `a6d5bb4`. Compare with the
+[Phase 1 baseline](results/report.md) and [original runs](results/runs.csv).
+Regenerate the RC2 report with
+`python3 validation/Comparison/summarize.py validation/Comparison/results/rc2`.
+
+Single-client lookup allocation was 2,696 B for RC2 and 4,456 B for
+upstream on both servers. Eight-client throughput relative to upstream
+was 19% higher on 17 and 4% lower on 18. P99 on 18 was 3.989 ms for RC2
+and 2.848 ms for upstream. Timing varied between rounds and earlier runs.
+Use the allocation result for a repeatable comparison and recheck tails
+under sustained staging load. The four-client write tests use per-row
+commands. See [bulk measurements](../Benchmarks/phase4/README.md) for
+the separate committed write workload.
 
 ## Comparison design
 
