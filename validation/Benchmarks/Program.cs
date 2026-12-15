@@ -11,9 +11,9 @@ if (args is ["--batch"])
     return;
 }
 
-if (args is ["--lookup", var variant, var round])
+if (args is ["--lookup" or "--sustained", var variant, var round])
 {
-    await LookupProbe.Run(variant, int.Parse(round));
+    await LookupProbe.Run(variant, int.Parse(round), args[0] == "--sustained");
     return;
 }
 

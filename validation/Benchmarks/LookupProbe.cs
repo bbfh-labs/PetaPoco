@@ -6,7 +6,7 @@ using PetaPoco;
 // One client and one checked-out connection per lane. All variants run the same host.
 internal static class LookupProbe
 {
-    internal static async Task Run(string variant, int round)
+    internal static async Task Run(string variant, int round, bool sustained)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         var cs = Environment.GetEnvironmentVariable("PETAPOCO_TEST") ?? throw new InvalidOperationException();
@@ -30,9 +30,9 @@ internal static class LookupProbe
             var dbs = sessions.Select(s => new Database(s)).ToArray();
             try
             {
-                foreach (int lanes in new[] { 1, 8 })
+                foreach (int lanes in sustained ? new[] { 8 } : new[] { 1, 8 })
                 {
-                    const int count = 1000;
+                    int count = sustained ? 5000 : 1000;
                     var times = new long[count * lanes];
                     async Task Query(int lane, int iterations)
                     {
@@ -46,7 +46,7 @@ internal static class LookupProbe
                         }
                     }
                     Task Batch(int iterations) => Task.WhenAll(Enumerable.Range(0, lanes).Select(i => Query(i, iterations)));
-                    await Batch(250);
+                    await Batch(sustained ? 2000 : 250);
                     using var process = Process.GetCurrentProcess();
                     var cpu = process.TotalProcessorTime;
                     long bytes = GC.GetTotalAllocatedBytes(true);
