@@ -107,7 +107,7 @@ namespace PetaPoco.Internal
 #endif
         }
 
-        private static string RewriteParameters(string sql, object[] srcArgs, List<object> destArgs)
+        internal static string RewriteParameters(string sql, object[] srcArgs, List<object> destArgs)
         {
             return ParamPrefixRegex.Replace(sql, m =>
             {

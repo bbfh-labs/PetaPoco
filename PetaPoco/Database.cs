@@ -961,11 +961,9 @@ namespace PetaPoco
         public Task<IAsyncReader<T>> QueryAsync<T>(CancellationToken cancellationToken, Sql sql)
             => QueryAsync<T>(cancellationToken, CommandType.Text, sql.SQL, sql.Arguments);
 
-        // TODO: QueryAsync(CancellationToken, string, object[]) takes a caller-provided CancellationToken, but uses a default empty token for wrapped call
-
         /// <inheritdoc/>
         public Task<IAsyncReader<T>> QueryAsync<T>(CancellationToken cancellationToken, string sql, params object[] args)
-            => QueryAsync<T>(CancellationToken.None, CommandType.Text, sql, args);
+            => QueryAsync<T>(cancellationToken, CommandType.Text, sql, args);
 
         /// <inheritdoc/>
         public Task<IAsyncReader<T>> QueryAsync<T>(CommandType commandType)
@@ -1016,11 +1014,9 @@ namespace PetaPoco
         public Task QueryAsync<T>(Action<T> action, CancellationToken cancellationToken, Sql sql)
             => QueryAsync(action, cancellationToken, CommandType.Text, sql.SQL, sql.Arguments);
 
-        // TODO: QueryAsync(Action<T>, CancellationToken, string, object[]) takes a caller-provided CancellationToken, but uses a default empty token for wrapped call
-
         /// <inheritdoc/>
         public Task QueryAsync<T>(Action<T> action, CancellationToken cancellationToken, string sql, params object[] args)
-            => QueryAsync(action, CancellationToken.None, CommandType.Text, sql, args);
+            => QueryAsync(action, cancellationToken, CommandType.Text, sql, args);
 
         /// <inheritdoc/>
         public Task QueryAsync<T>(Action<T> action, CommandType commandType)
@@ -1111,35 +1107,35 @@ namespace PetaPoco
         protected virtual async Task<IAsyncReader<T>> ExecuteReaderAsync<T>(CancellationToken cancellationToken, CommandType commandType, string sql, object[] args)
         {
             await OpenSharedConnectionAsync(cancellationToken).ConfigureAwait(false);
-            var cmd = CreateCommand(_sharedConnection, commandType, sql, args);
+            IDbCommand cmd = null;
             IDataReader reader = null;
-            var pd = PocoData.ForType(typeof(T), _defaultMapper);
-
+            bool transferred = false;
             try
             {
-                reader = await ExecuteReaderHelperAsync(cancellationToken, cmd).ConfigureAwait(false);
-            }
-            catch (Exception e)
-            {
-                if (OnException(e))
-                    throw;
+                cmd = CreateCommand(_sharedConnection, commandType, sql, args);
+                var pd = PocoData.ForType(typeof(T), _defaultMapper);
                 try
                 {
-                    cmd?.Dispose();
-                    reader?.Dispose();
+                    reader = await ExecuteReaderHelperAsync(cancellationToken, cmd).ConfigureAwait(false);
                 }
-                catch
+                catch (Exception e)
                 {
-                    // ignored
+                    if (OnException(e))
+                        throw;
+                    return AsyncReader<T>.Empty();
                 }
 
-                return AsyncReader<T>.Empty();
+                var factory = pd.GetFactory(cmd.CommandText, _sharedConnection.ConnectionString,
+                    0, reader.FieldCount, reader, _defaultMapper) as Func<IDataReader, T>;
+                var result = new AsyncReader<T>(this, cmd, reader, factory, cancellationToken);
+                transferred = true;
+                return result;
             }
-
-            var factory =
-                pd.GetFactory(cmd.CommandText, _sharedConnection.ConnectionString, 0, reader.FieldCount, reader, _defaultMapper) as Func<IDataReader, T>;
-
-            return new AsyncReader<T>(this, cmd, reader, factory);
+            finally
+            {
+                if (!transferred)
+                    AsyncReader<T>.Release(this, cmd, reader);
+            }
         }
 
         /// <inheritdoc cref="IQueryAsync.QueryAsync{T}(Action{T}, CancellationToken, CommandType, string, object[])"/>
@@ -1164,13 +1160,11 @@ namespace PetaPoco
                         return;
                     }
 
-                    var readerAsync = reader as DbDataReader;
-                    var factory =
-                        pd.GetFactory(cmd.CommandText, _sharedConnection.ConnectionString, 0, reader.FieldCount, reader,
-                            _defaultMapper) as Func<IDataReader, T>;
-
                     using (reader)
                     {
+                        var readerAsync = reader as DbDataReader;
+                        var factory = pd.GetFactory(cmd.CommandText, _sharedConnection.ConnectionString,
+                            0, reader.FieldCount, reader, _defaultMapper) as Func<IDataReader, T>;
                         while (true)
                         {
                             T poco;
@@ -1408,11 +1402,9 @@ namespace PetaPoco
         public Task<List<T>> FetchAsync<T>(CancellationToken cancellationToken, Sql sql)
             => FetchAsync<T>(cancellationToken, CommandType.Text, sql.SQL, sql.Arguments);
 
-        // TODO: FetchAsync(CancellationToken, string, object[]) takes a caller-provided CancellationToken, but uses a default empty token for wrapped call
-
         /// <inheritdoc/>
         public Task<List<T>> FetchAsync<T>(CancellationToken cancellationToken, string sql, params object[] args)
-            => FetchAsync<T>(CancellationToken.None, CommandType.Text, sql, args);
+            => FetchAsync<T>(cancellationToken, CommandType.Text, sql, args);
 
         /// <inheritdoc/>
         public Task<List<T>> FetchAsync<T>(CommandType commandType)
@@ -1438,7 +1430,7 @@ namespace PetaPoco
         public async Task<List<T>> FetchAsync<T>(CancellationToken cancellationToken, CommandType commandType, string sql, params object[] args)
         {
             var pocos = new List<T>();
-            await QueryAsync<T>(p => pocos.Add(p), cancellationToken, commandType, sql, args).ConfigureAwait(false);
+            await QueryAsync<T>(pocos.Add, cancellationToken, commandType, sql, args).ConfigureAwait(false);
             return pocos;
         }
 #endif
@@ -1853,8 +1845,32 @@ namespace PetaPoco
             => SingleAsync<T>(cancellationToken, sql.SQL, sql.Arguments);
 
         /// <inheritdoc/>
-        public async Task<T> SingleAsync<T>(CancellationToken cancellationToken, string sql, params object[] args)
-            => (await FetchAsync<T>(cancellationToken, sql, args).ConfigureAwait(false)).Single();
+        public Task<T> SingleAsync<T>(CancellationToken cancellationToken, string sql, params object[] args)
+            => QueryOneAsync<T>(cancellationToken, sql, args, requireSingle: true, orDefault: false);
+
+        private async Task<T> QueryOneAsync<T>(CancellationToken token, string sql, object[] args,
+            bool requireSingle, bool orDefault)
+        {
+            // Keep the virtual reader path and consume every row so later mapping
+            // errors, callbacks and provider errors remain observable.
+            T first = default(T);
+            int count = 0;
+            await QueryAsync<T>(row =>
+            {
+                if (count == 0)
+                    first = row;
+                if (count < 2)
+                    count++;
+            }, token, CommandType.Text, sql, args).ConfigureAwait(false);
+
+            // Preserve the framework's localized cardinality exceptions, outside
+            // the reader's OnException handling. No sequence is created on success.
+            if (count == 0 && !orDefault)
+                return Enumerable.Empty<T>().Single();
+            if (count == 2 && requireSingle)
+                return Enumerable.Repeat(first, 2).Single();
+            return first;
+        }
 #endif
 
         #endregion
@@ -1895,8 +1911,8 @@ namespace PetaPoco
             => SingleOrDefaultAsync<T>(cancellationToken, sql.SQL, sql.Arguments);
 
         /// <inheritdoc/>
-        public async Task<T> SingleOrDefaultAsync<T>(CancellationToken cancellationToken, string sql, params object[] args)
-            => (await FetchAsync<T>(cancellationToken, sql, args).ConfigureAwait(false)).SingleOrDefault();
+        public Task<T> SingleOrDefaultAsync<T>(CancellationToken cancellationToken, string sql, params object[] args)
+            => QueryOneAsync<T>(cancellationToken, sql, args, requireSingle: true, orDefault: true);
 #endif
 
         private Sql GenerateSingleByKeySql<T>(object primaryKey)
@@ -1937,8 +1953,8 @@ namespace PetaPoco
             => FirstAsync<T>(cancellationToken, sql.SQL, sql.Arguments);
 
         /// <inheritdoc/>
-        public async Task<T> FirstAsync<T>(CancellationToken cancellationToken, string sql, params object[] args)
-            => (await FetchAsync<T>(cancellationToken, sql, args).ConfigureAwait(false)).First();
+        public Task<T> FirstAsync<T>(CancellationToken cancellationToken, string sql, params object[] args)
+            => QueryOneAsync<T>(cancellationToken, sql, args, requireSingle: false, orDefault: false);
 #endif
 
         #endregion
@@ -1967,8 +1983,8 @@ namespace PetaPoco
             => FirstOrDefaultAsync<T>(cancellationToken, sql.SQL, sql.Arguments);
 
         /// <inheritdoc/>
-        public async Task<T> FirstOrDefaultAsync<T>(CancellationToken cancellationToken, string sql, params object[] args)
-            => (await FetchAsync<T>(cancellationToken, sql, args).ConfigureAwait(false)).FirstOrDefault();
+        public Task<T> FirstOrDefaultAsync<T>(CancellationToken cancellationToken, string sql, params object[] args)
+            => QueryOneAsync<T>(cancellationToken, sql, args, requireSingle: false, orDefault: true);
 #endif
 
         #endregion
@@ -3034,7 +3050,7 @@ namespace PetaPoco
                         if (EnableNamedParams && !ParametersHelper.CanBindDirectly(sql, args))
                         {
                             var newArgs = new List<object>();
-                            sql = ParametersHelper.ProcessQueryParams(sql, args, newArgs);
+                            sql = ParametersHelper.RewriteParameters(sql, args, newArgs);
                             args = newArgs.ToArray();
                         }
 
