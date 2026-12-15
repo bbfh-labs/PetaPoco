@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../../PetaPoco.Version.props" />
   <Import Project="../Shared.props" />
   <ItemGroup>
-    <PackageReference Include="BBFH.PetaPoco" Version="[1.0.0-preview.1]" />
+    <PackageReference Include="BBFH.PetaPoco" Version="[$(PetaPocoVersion)]" />
   </ItemGroup>
 </Project>

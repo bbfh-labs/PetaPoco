@@ -28,3 +28,13 @@ if dotnet build validation/Conflict --no-restore -c Release >artifacts/conflict.
   exit 1
 fi
 grep -q 'error BBFH001' artifacts/conflict.log || { cat artifacts/conflict.log; exit 1; }
+
+# Both package consumers must load the exact net10.0 assembly just packed.
+dotnet restore validation/Comparison/Reference --locked-mode
+dotnet restore validation/Comparison/Fork --packages "$cache"
+for project in validation/Comparison/{Reference,Fork}; do
+  dotnet build "$project" --no-restore -c Release
+done
+for project in validation/Consumer validation/Comparison/Fork; do
+  cmp PetaPoco/bin/Release/net10.0/PetaPoco.dll "$project/bin/Release/net10.0/PetaPoco.dll"
+done

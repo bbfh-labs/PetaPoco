@@ -1,7 +1,7 @@
 # BBFH.PetaPoco
 
 BBFH Labs maintains this Apache-2.0 distribution of [PetaPoco](https://github.com/CollaboratingPlatypus/PetaPoco/tree/86b10d9ec36e81924cd225b9d0c6193f049e5e0a).
-The current release candidate is 1.0.0-rc.1. BBFH versions follow independent SemVer.
+The current release candidate is 1.0.0-rc.2. BBFH versions follow independent SemVer.
 The package targets .NET 10 and .NET Standard 2.0/2.1. The upstream net40 and
 net45 assets and their configuration-specific APIs are omitted. All database
 providers remain available. Validation prioritizes PostgreSQL on modern .NET.
@@ -25,3 +25,10 @@ input order using a unique immutable correlation key. Each operation participate
 in a transaction. See the
 [bulk write contract](https://github.com/bbfh-labs/PetaPoco#postgresql-bulk-writes)
 before using generated keys, triggers or custom conversions.
+
+This candidate brings the query and bulk changes together. Simple positional
+arguments avoid redundant rewriting. Async First and Single operations keep
+only the first result while still observing later mapping errors. On .NET 10
+and .NET Standard 2.1, StreamAsync supports await foreach and cancellation.
+Dispose the enumerator before reusing its connection. Async queries now honor
+previously ignored cancellation tokens.

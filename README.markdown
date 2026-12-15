@@ -39,8 +39,9 @@ Pack validates the retained public APIs against upstream. PowerShell accepts
 the same connection string via `$env:PETAPOCO_TEST`. The sample restores
 the freshly built package from artifacts/ into an isolated cache. Its
 local package hash changes per build, so only solution, projection, upstream and benchmark
-graphs use committed locks. Install from an application directory with
-`dotnet add package BBFH.PetaPoco --version 1.0.0-rc.1 --source /absolute/path/to/artifacts`.
+graphs use committed locks. The comparison reference host also uses a locked restore.
+The build checks that both local package consumers load the freshly built DLL. Install from an application directory with
+`dotnet add package BBFH.PetaPoco --version 1.0.0-rc.2 --source /absolute/path/to/artifacts`.
 
 ## Streaming and lookup behavior
 
@@ -154,7 +155,7 @@ IReadOnlyList<long> ids = await db.BulkUpsertReturningAsync<Scan, long>(
 
 ## Release
 
-Update Version in the library and consumer reference together with package
+Update PetaPocoVersion in `PetaPoco.Version.props` together with package
 notes and upstream SHA. Promote develop to main through review. Tag a main
 commit `bbfh-v<Version>` for validated GitHub Actions artifacts. Protect
 release tags and require reviewers on the azure-artifacts environment.
