@@ -22,10 +22,15 @@ docker compose -f compose.postgres.yml down -v
 ```
 
 Cloud workers without Docker can use a disposable PostgreSQL 17 instance
-or omit PETAPOCO_TEST for offline database-free tests. PowerShell accepts
+or omit PETAPOCO_TEST for database-free tests. Restore requires NuGet access.
+The same PostgreSQL checks run against BBFH and PetaPoco.Compiled 6.0.683.
+Both OS jobs verify assembly identity and reject transitive package conflicts.
+Windows also exercises both Framework DLLs on the installed desktop CLR.
+Pack validates public APIs against upstream. Four upstream async interface
+differences between net40 and net45 are recorded in CompatibilitySuppressions.xml. PowerShell accepts
 the same connection string via `$env:PETAPOCO_TEST`. The sample restores
 the freshly built package from artifacts/ into an isolated cache. Its
-local package hash changes per build, so only library, unit and benchmark
+local package hash changes per build, so only library, unit, upstream and benchmark
 graphs use committed locks. Install from an application directory with
 `dotnet add package BBFH.PetaPoco --version 1.0.0-preview.1 --source /absolute/path/to/artifacts`.
 
@@ -35,7 +40,7 @@ Update Version in the library and consumer reference together with package
 notes and upstream SHA. Promote develop to main through review. Tag a main
 commit `bbfh-v<Version>` for validated GitHub Actions artifacts. Protect
 release tags and require reviewers on the azure-artifacts environment.
-For optional publication set its AZURE_FEED_URL and scoped secret AZURE_FEED_PAT
+For optional publication set its AZURE_FEED_URL (https://pkgs.dev.azure.com/...) and scoped secret AZURE_FEED_PAT
 and explicitly set repository variable APPROVED_AZURE_TAG to that exact tag
 before tagging. Clear it afterward. Never commit feed credentials.
 

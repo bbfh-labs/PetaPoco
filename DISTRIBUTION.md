@@ -10,3 +10,8 @@ SDK PackageReference builds report BBFH001 for mixed dependency graphs.
 Check manually for loose DLLs, packages.config, or suppressed build assets.
 
 See [the repository](https://github.com/bbfh-labs/PetaPoco) for validation and release instructions.
+
+The assembly version matches PetaPoco.Compiled 6.0.683 (6.0.683.0).
+This is the binary compatibility reference. The fork's source baseline is
+the later development commit linked above. Rebuild applications after switching
+distributions and check transitive dependencies for other assembly versions.

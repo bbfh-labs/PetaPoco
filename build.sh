@@ -6,15 +6,21 @@ dotnet restore validation/Benchmarks --locked-mode
 dotnet test validation/Unit --no-restore -c Release --logger trx --results-directory artifacts
 dotnet pack PetaPoco --no-restore -c Release -o artifacts
 dotnet build validation/Benchmarks --no-restore -c Release
+
+# Never reuse a previously installed copy of the same development version.
+cache=$(mktemp -d "$PWD/artifacts/consumer-XXXXXXXX")
+dotnet restore validation/Upstream --locked-mode --packages "$cache"
+dotnet restore validation/Consumer --packages "$cache"
 if [[ -n "${PETAPOCO_TEST:-}" ]]; then
-  # Never reuse a previously installed copy of the same development version.
-  cache=$(mktemp -d "$PWD/artifacts/consumer-XXXXXXXX")
-  dotnet restore validation/Consumer --packages "$cache"
   dotnet run --project validation/Consumer --no-restore -c Release
-  if dotnet build validation/Consumer -p:CheckConflict=true -p:RestorePackagesPath="$cache" >artifacts/conflict.log 2>&1; then
-    echo "Expected mixed-package build to fail" >&2
-    exit 1
-  fi
-  grep -q 'error BBFH001' artifacts/conflict.log || { cat artifacts/conflict.log; exit 1; }
-  dotnet restore validation/Consumer --packages "$cache"
+  dotnet run --project validation/Upstream --no-restore -c Release
+else
+  dotnet run --project validation/Consumer --no-restore -c Release -- --check-package
 fi
+
+dotnet restore validation/Conflict --packages "$cache" --configfile validation/Consumer/NuGet.Config
+if dotnet build validation/Conflict --no-restore -c Release >artifacts/conflict.log 2>&1; then
+  echo "Expected mixed-package build to fail" >&2
+  exit 1
+fi
+grep -q 'error BBFH001' artifacts/conflict.log || { cat artifacts/conflict.log; exit 1; }

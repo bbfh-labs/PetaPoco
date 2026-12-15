@@ -35,6 +35,14 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./build.ps1
+      - name: Check both Framework binaries on the Windows desktop CLR
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          foreach ($target in 'net40','net45') {
+            powershell.exe -NoProfile -File ./validation/framework.ps1 -Target $target
+            if ($LASTEXITCODE) { throw "Framework check failed for $target" }
+          }
       - name: Linux build, tests and installed-package checks
         if: runner.os == 'Linux'
         env:
@@ -55,7 +63,7 @@ jobs:
 
   publish:
     needs: validate
-    if: startsWith(github.ref, 'refs/tags/bbfh-v') && vars.APPROVED_AZURE_TAG == github.ref_name
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/bbfh-v') && vars.APPROVED_AZURE_TAG == github.ref_name
     runs-on: ubuntu-latest
     environment: azure-artifacts
     steps:
@@ -70,5 +78,8 @@ jobs:
           FEED: ${{ vars.AZURE_FEED_URL }}
           NuGetPackageSourceCredentials_Azure: Username=bbfh;Password=${{ secrets.AZURE_FEED_PAT }};ValidAuthenticationTypes=Basic
         run: |
+          [[ "$FEED" == https://pkgs.dev.azure.com/* ]] || exit 1
+          [[ "$NuGetPackageSourceCredentials_Azure" != *'Password=;'* ]] || exit 1
+          test -f "artifacts/BBFH.PetaPoco.${GITHUB_REF_NAME#bbfh-v}.nupkg"
           dotnet nuget add source "$FEED" --name Azure
           dotnet nuget push "artifacts/BBFH.PetaPoco.${GITHUB_REF_NAME#bbfh-v}.nupkg" --source Azure --api-key Azure

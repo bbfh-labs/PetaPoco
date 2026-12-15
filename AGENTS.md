@@ -23,7 +23,7 @@ for the disposable PostgreSQL connection and package install. Avoid production
 data, secrets and external services in tests.
 
 - Run `./build.sh` or `./build.ps1` for locked restore, unit tests and Release pack.
-- Set PETAPOCO_TEST and rerun for PostgreSQL and package conflict checks.
+- Set PETAPOCO_TEST and rerun for PostgreSQL against both the installed package and upstream.
 - After restore use `dotnet test validation/Unit --no-restore -c Release`
   or `dotnet pack PetaPoco --no-restore -c Release -o artifacts`.
 - Run `dotnet run --project validation/Benchmarks -c Release --no-build`
@@ -31,8 +31,8 @@ data, secrets and external services in tests.
   Investigate latency or allocation regressions. Include raw results in PRs.
 
 Review dependency advisories, licenses and lock diffs. Justify additions.
-Refresh intentional changes with `dotnet restore --force-evaluate` on both
-validation/Unit and validation/Benchmarks. Keep parameters separate from SQL.
+Refresh intentional changes with `dotnet restore --force-evaluate` on
+validation/Unit, validation/Benchmarks and validation/Upstream. Keep parameters separate from SQL.
 Never log credentials or sensitive parameter values. Do not publish manually.
 
 Update setup, package notes and roadmap when relevant. Document public APIs.

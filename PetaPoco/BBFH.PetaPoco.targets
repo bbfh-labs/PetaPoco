@@ -1,6 +1,14 @@
 <Project>
-  <Target Name="CheckPetaPocoDistribution" BeforeTargets="ResolveReferences" Condition="Exists('$(ProjectAssetsFile)')">
-    <Error Code="BBFH001" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch($([System.IO.File]::ReadAllText('$(ProjectAssetsFile)')), '(?i)&quot;PetaPoco(\.Compiled)?/'))"
+  <!-- Only inspect assets for the current target framework, before duplicate resolution. -->
+  <Target Name="CheckPetaPocoDistribution" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <_PetaPocoUpstream Include="@(PackageReference)"
+          Condition="'%(PackageReference.Identity)' == 'PetaPoco.Compiled' or '%(PackageReference.Identity)' == 'PetaPoco'" />
+      <_PetaPocoAssets Include="@(ResolvedCompileFileDefinitions);@(RuntimeCopyLocalItems)" />
+      <_PetaPocoUpstream Include="@(_PetaPocoAssets)"
+          Condition="'%(_PetaPocoAssets.NuGetPackageId)' == 'PetaPoco.Compiled' or '%(_PetaPocoAssets.NuGetPackageId)' == 'PetaPoco'" />
+    </ItemGroup>
+    <Error Code="BBFH001" Condition="'@(_PetaPocoUpstream)' != ''"
            Text="BBFH.PetaPoco conflicts with upstream PetaPoco. Remove the direct or transitive upstream package to avoid duplicate PetaPoco assemblies or types." />
   </Target>
 </Project>

@@ -1,4 +1,7 @@
 using System.Data;
+using System.Reflection;
+using System.Runtime.Versioning;
+using Npgsql;
 using PetaPoco;
 using PetaPoco.Providers;
 
@@ -7,6 +10,17 @@ static void Check(bool ok, string operation)
     if (!ok) throw new InvalidOperationException(operation);
     Console.WriteLine($"PASS {operation}");
 }
+
+var assembly = typeof(Database).Assembly;
+var identity = assembly.GetName();
+Check(identity.Name == "PetaPoco" && identity.Version == new Version(6, 0, 683, 0), "assembly identity");
+#if UPSTREAM
+const string expectedFramework = ".NETStandard,Version=v2.1";
+#else
+const string expectedFramework = ".NETCoreApp,Version=v10.0";
+#endif
+Check(assembly.GetCustomAttribute<TargetFrameworkAttribute>()?.FrameworkName == expectedFramework, expectedFramework);
+if (args is ["--check-package"]) return;
 
 var cs = Environment.GetEnvironmentVariable("PETAPOCO_TEST")
     ?? throw new InvalidOperationException("Set PETAPOCO_TEST to a disposable PostgreSQL database.");
@@ -39,10 +53,37 @@ using (var db = new Database(cs, new PostgreSQLDatabaseProvider()))
     var page = await db.PageAsync<Event>(2, 1, "SELECT * FROM events ORDER BY id");
     Check(page.TotalItems == 2 && page.Items.Single().Name == "second", "commit and pagination");
     Check(db.ExecuteScalar<string>("SELECT cast(@0 as jsonb) ->> 'n'", "{\"n\":42}") == "42", "jsonb");
-    Check(db.Delete(row) == 1, "delete");
+    await db.BeginTransactionAsync();
+    await db.ExecuteAsync("DELETE FROM events");
+    await db.AbortTransactionAsync();
+    Check(db.ExecuteScalar<int>("SELECT count(*)::int FROM events") == 2, "async rollback");
+    using (var cancel = new CancellationTokenSource())
+    {
+        cancel.Cancel();
+        try
+        {
+            await db.ExecuteAsync(cancel.Token, "DELETE FROM events");
+            throw new InvalidOperationException("Cancelled command completed");
+        }
+        catch (OperationCanceledException)
+        {
+            Check(db.ExecuteScalar<int>("SELECT count(*)::int FROM events") == 2, "cancel and reuse");
+        }
+    }
+    var ids = new NpgsqlParameter { Value = new[] { 1, 2, 3 } };
+    Check(db.ExecuteScalar<bool>("SELECT 2 = ANY(@0)", ids), "typed array parameter");
+    Check(db.Delete(row) == 1 && !db.Exists<Event>(row.Id), "delete");
     Check(owned.State == ConnectionState.Open, "shared connection");
 }
 Check(owned.State == ConnectionState.Closed, "owned connection disposal");
+
+await using (var external = new NpgsqlConnection(cs))
+{
+    await external.OpenAsync();
+    using (var borrowed = new Database(external))
+        Check(borrowed.ExecuteScalar<int>("SELECT 1") == 1, "borrowed connection query");
+    Check(external.State == ConnectionState.Open, "caller retains connection ownership");
+}
 
 public enum Status { Draft, Live }
 

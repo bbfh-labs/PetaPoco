@@ -1,0 +1,27 @@
+<Suppressions>
+  <!-- Upstream intentionally omits async APIs on net40. Limit exceptions to that framework pair. -->
+  <Suppression>
+    <DiagnosticId>CP0006</DiagnosticId>
+    <Target>M:PetaPoco.Core.IProvider.ExecuteInsertAsync(System.Threading.CancellationToken,PetaPoco.Database,System.Data.IDbCommand,System.String)</Target>
+    <Left>lib/net40/PetaPoco.dll</Left>
+    <Right>lib/net45/PetaPoco.dll</Right>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0006</DiagnosticId>
+    <Target>M:PetaPoco.IConnection.OpenSharedConnectionAsync</Target>
+    <Left>lib/net40/PetaPoco.dll</Left>
+    <Right>lib/net45/PetaPoco.dll</Right>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0006</DiagnosticId>
+    <Target>M:PetaPoco.IDatabase.BeginTransactionAsync</Target>
+    <Left>lib/net40/PetaPoco.dll</Left>
+    <Right>lib/net45/PetaPoco.dll</Right>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0006</DiagnosticId>
+    <Target>M:PetaPoco.IDatabase.BeginTransactionAsync(System.Threading.CancellationToken)</Target>
+    <Left>lib/net40/PetaPoco.dll</Left>
+    <Right>lib/net45/PetaPoco.dll</Right>
+  </Suppression>
+</Suppressions>

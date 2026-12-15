@@ -6,8 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="PetaPoco.Compiled" Version="6.0.683" Condition="'$(CheckConflict)' == 'true'" />
-    <PackageReference Include="BBFH.PetaPoco" Version="1.0.0-preview.1" />
-    <PackageReference Include="Npgsql" Version="10.0.4" />
+    <PackageReference Include="BBFH.PetaPoco" Version="[1.0.0-preview.1]" />
+    <PackageReference Include="Npgsql" Version="[10.0.4]" />
   </ItemGroup>
 </Project>
