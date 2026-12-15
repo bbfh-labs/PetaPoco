@@ -39,6 +39,24 @@ internal static class LookupChecks
         catch (Npgsql.PostgresException e) when (e.SqlState == Npgsql.PostgresErrorCodes.DivisionByZero) { }
         if (db.Connection != null || await db.SingleAsync<int>("SELECT 1") != 1)
             throw new InvalidOperationException("Reader failure leaked a connection");
+        var stream = db.StreamAsync<int>("SELECT generate_series(1,@0)", 5);
+        if (db.Connection != null) throw new InvalidOperationException("Stream opened eagerly");
+        await foreach (var value in stream)
+        {
+            if (value != 1) throw new InvalidOperationException("Unexpected first row");
+            break;
+        }
+        if (db.Connection != null) throw new InvalidOperationException("Early exit leaked a connection");
+        using var stop = new CancellationTokenSource();
+        try
+        {
+            await foreach (var value in stream.WithCancellation(stop.Token))
+                stop.Cancel();
+            throw new InvalidOperationException("Stream ignored cancellation");
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested && db.Connection == null) { }
+        if ((await stream.ToListAsync()).Count != 5 || db.Connection != null)
+            throw new InvalidOperationException("Stream failed after cancellation");
         Console.WriteLine("PASS lookup cardinality, argument snapshot, stream cancellation and cleanup");
     }
 }
