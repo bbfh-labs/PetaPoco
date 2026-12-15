@@ -1,20 +1,76 @@
-<img align="right" alt="PetaPoco Logo" width="128" src="https://raw.githubusercontent.com/CollaboratingPlatypus/PetaPoco/master/Media/Logo2/PetaPocoLogo2_256.png">
+# BBFH.PetaPoco
 
-# Welcome to the official PetaPoco repository
+BBFH Labs maintains this distribution of [Brad Robinson]'s PetaPoco,
+extended upstream by Wade Baglin, Aaron Sherber and contributors.
+See [package and attribution notes](DISTRIBUTION.md), [agent conventions](AGENTS.md)
+and [roadmap](ROADMAP.md).
 
-Originally the brainchild of [Brad Robinson].
+The primary runtime is .NET 10 on Linux with PostgreSQL and Npgsql.
+The package also targets .NET Standard 2.0 and 2.1 and retains all providers.
+There are no dedicated .NET Framework binaries.
 
-PetaPoco is maintained and extended by Wade Baglin (@pleb) and Aaron Sherber (@asherber).
+## Build and verify
 
-## Version 6 - Netstandard 2.0+, 4.0, 4.5+
+Install the .NET 10 SDK (latest stable 10.0 feature band), Git and Bash.
+Run `./build.sh` or `./build.ps1` (PowerShell 7 and Git for Windows).
+These commands build all library targets, run the modern unit suite and
+pack into artifacts/. The provider test project builds on .NET 10
+and its external database suites run separately. Use the following for disposable PostgreSQL checks.
 
-Read more about the [v6 update](https://github.com/CollaboratingPlatypus/PetaPoco/wiki/V6NetStandard2-0)
+```bash
+docker compose -f compose.postgres.yml up -d --wait
+export PETAPOCO_TEST='Host=127.0.0.1;Port=55432;Username=postgres;Password=local;Database=postgres'
+./build.sh
+dotnet run --project validation/Benchmarks -c Release --no-build
+docker compose -f compose.postgres.yml down -v
+```
 
-PetaPoco is available from: **NuGet [PetaPoco.Compiled](https://www.nuget.org/packages/PetaPoco.Compiled)**
+Linux CI tests PostgreSQL 17 and 18. Compose defaults to 17. To test 18,
+set `POSTGRES_VERSION=18` before starting a fresh disposable database.
+Cloud workers without Docker can use a disposable PostgreSQL instance
+or omit PETAPOCO_TEST for database-free tests. Restore requires NuGet access.
+Shared PostgreSQL checks run against BBFH and PetaPoco.Compiled 6.0.683
+with Npgsql 11. Additional BBFH checks exercise transaction recovery,
+diagnostics and bounded batch operations.
+Linux and Windows builds verify assembly identity and reject transitive package conflicts.
+Pack validates the retained public APIs against upstream. PowerShell accepts
+the same connection string via `$env:PETAPOCO_TEST`. The sample restores
+the freshly built package from artifacts/ into an isolated cache. Its
+local package hash changes per build, so only solution, projection, upstream and benchmark
+graphs use committed locks. Install from an application directory with
+`dotnet add package BBFH.PetaPoco --version 1.0.0-preview.1 --source /absolute/path/to/artifacts`.
 
-|Master|Development|Nuget|
-|:-----|:----------|:----|
-|[![Build status](https://ci.appveyor.com/api/projects/status/1vodaox1reremsvj/branch/master?svg=true)](https://ci.appveyor.com/project/collaboratingplatypus/petapoco/branch/master)|[![Build status](https://ci.appveyor.com/api/projects/status/1vodaox1reremsvj/branch/development?svg=true)](https://ci.appveyor.com/project/collaboratingplatypus/petapoco/branch/development)|[![Nuget Downloads](https://buildstats.info/nuget/PetaPoco.Compiled)](https://www.nuget.org/packages/PetaPoco.Compiled/)|
+## Diagnostics and experiments
+
+On .NET 10, subscribe to `BBFH.PetaPoco` using an ActivityListener or
+OpenTelemetry's `AddSource("BBFH.PetaPoco")`. The client span
+`PetaPoco.command` covers command execution through reader acquisition,
+excluding row enumeration. Failed operations set error status. The library
+does not attach SQL, parameter values, server names or exception messages.
+Avoid duplicate spans when provider instrumentation is already enabled.
+
+The mapping experiment runs with PETAPOCO_TEST. To check only the generated
+projection on Linux x64 with the Native AOT toolchain installed, run
+
+```bash
+dotnet publish validation/Projection -c Release -r linux-x64 -p:NativeProbe=true -o artifacts/native
+artifacts/native/Projection
+```
+
+The native probe uses SDK-specific compiler packs with a separate lock under
+obj/. The ordinary library still requires runtime code generation.
+
+## Release
+
+Update Version in the library and consumer reference together with package
+notes and upstream SHA. Promote develop to main through review. Tag a main
+commit `bbfh-v<Version>` for validated GitHub Actions artifacts. Protect
+release tags and require reviewers on the azure-artifacts environment.
+For optional publication set its AZURE_FEED_URL (https://pkgs.dev.azure.com/...) and scoped secret AZURE_FEED_PAT
+and explicitly set repository variable APPROVED_AZURE_TAG to that exact tag
+before tagging. Clear it afterward. Never commit feed credentials.
+
+## Upstream reference
 
 ### Documentation
 
@@ -58,7 +114,7 @@ For configuration documentation, code examples, and other general usage informat
 * Includes T4 templates to automatically generate POCO classes for you. (V5)
 * Hooks for logging exceptions, installing value converters and mapping columns to properties without attributes.
 * Works with SQL Server, SQL Server CE, MS Access, SQLite, MySQL, MariaDB, Firebird, and PostgreSQL. (Oracle is supported but does not have integration tests).
-* Works under Net Standard 2.0, .NET 4.0/4.5+ or Mono 2.8 and later.
+* Targets .NET 10 and .NET Standard 2.0/2.1.
 * Has [Xunit] unit tests.
 * Has supported DBs integration tests.
 * OpenSource (MIT License or Apache 2.0)
@@ -105,7 +161,7 @@ PetaPoco is not the result of just one person's labour, but rather, the product 
 [CodingHorror]:https://web.archive.org/web/20160215051631/subsonicproject.com/docs/CodingHorror
 [XUnit]:https://github.com/xunit/xunit
 [see the docs]:https://github.com/CollaboratingPlatypus/PetaPoco/wiki
-[the contribution guide]:./contributing.md
+[the contribution guide]:./CONTRIBUTING.md
 [Contributing to Open Source on GitHub]:https://guides.github.com/activities/contributing-to-open-source/
 [we have a special place to honour them]:./honourRoll.md
 [fluent configuration]:https://github.com/CollaboratingPlatypus/PetaPoco/wiki/Fluent-Configuration

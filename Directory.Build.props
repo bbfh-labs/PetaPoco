@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup>
+    <!-- Include transitive dependencies, including test drivers. -->
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <!-- Native compiler packs vary by SDK and RID. Isolate the experimental restore. -->
+    <NuGetLockFilePath Condition="'$(NativeProbe)' == 'true'">$(MSBuildProjectDirectory)/obj/native.lock.json</NuGetLockFilePath>
+    <WarningsAsErrors>$(WarningsAsErrors);NU1903;NU1904</WarningsAsErrors>
+  </PropertyGroup>
+</Project>

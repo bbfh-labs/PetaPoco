@@ -16,14 +16,14 @@ namespace PetaPoco.Core
     {
         private static readonly object _converterLock = new object();
 
-        private static Cache<Tuple<Type, Type>, PocoData> _pocoDatas = new Cache<Tuple<Type, Type>, PocoData>();
+        private static Cache<(Type, Type), PocoData> _pocoDatas = new Cache<(Type, Type), PocoData>();
         private static List<Func<object, object>> _converters = new List<Func<object, object>>();
         private static MethodInfo fnGetValue = typeof(IDataRecord).GetMethod("GetValue", new Type[] { typeof(int) });
         private static MethodInfo fnIsDBNull = typeof(IDataRecord).GetMethod("IsDBNull");
         private static FieldInfo fldConverters = typeof(PocoData).GetField("_converters", BindingFlags.Static | BindingFlags.GetField | BindingFlags.NonPublic);
         private static MethodInfo fnListGetItem = typeof(List<Func<object, object>>).GetProperty("Item").GetGetMethod();
         private static MethodInfo fnInvoke = typeof(Func<object, object>).GetMethod("Invoke");
-        private Cache<Tuple<string, string, int, int>, Delegate> PocoFactories = new Cache<Tuple<string, string, int, int>, Delegate>();
+        private Cache<(string, string, int, int), Delegate> PocoFactories = new Cache<(string, string, int, int), Delegate>();
 
         /// <summary>
         /// Gets or sets the type of the POCO class represented by the PocoData instance.
@@ -126,7 +126,13 @@ namespace PetaPoco.Core
                 throw new InvalidOperationException("Cannot use dynamic types with this method");
 
             var mapper = Mappers.GetMapper(type, defaultMapper);
-            var key = new Tuple<Type, Type>(mapper.GetType(), type);
+            var key = (mapper.GetType(), type);
+            return _pocoDatas.TryGetValue(key, out var data) ? data : AddPocoData(key, type, defaultMapper);
+        }
+
+        // Keep captured factory state off the cache-hit path.
+        private static PocoData AddPocoData((Type, Type) key, Type type, IMapper defaultMapper)
+        {
             return _pocoDatas.GetOrAdd(key, () => new PocoData(type, defaultMapper));
         }
 
@@ -179,7 +185,15 @@ namespace PetaPoco.Core
         public Delegate GetFactory(string sql, string connectionString, int firstColumn, int columnCount, IDataReader reader, IMapper defaultMapper)
         {
             // Create key for cache lookup
-            var key = Tuple.Create(sql, connectionString, firstColumn, columnCount);
+            var key = (sql, connectionString, firstColumn, columnCount);
+            return PocoFactories.TryGetValue(key, out var factory)
+                ? factory
+                : AddFactory(key, firstColumn, columnCount, reader, defaultMapper);
+        }
+
+        private Delegate AddFactory((string, string, int, int) key, int firstColumn, int columnCount,
+            IDataReader reader, IMapper defaultMapper)
+        {
 
             // Check cache
             return PocoFactories.GetOrAdd(key, () =>

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Negative test only. Both distributions arrive transitively. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Consumer/Consumer.csproj" />
+    <ProjectReference Include="../Upstream/Upstream.csproj" />
+  </ItemGroup>
+</Project>

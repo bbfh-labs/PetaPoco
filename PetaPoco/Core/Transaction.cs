@@ -21,8 +21,10 @@
         /// <inheritdoc/>
         public void Complete()
         {
-            _db.CompleteTransaction();
+            // Completion consumes this scope even when the provider rejects the commit.
+            var db = _db;
             _db = null;
+            db.CompleteTransaction();
         }
 
 
@@ -32,7 +34,9 @@
         /// <seealso cref="IDatabase.AbortTransaction"/>
         public void Dispose()
         {
-            _db?.AbortTransaction();
+            var db = _db;
+            _db = null;
+            db?.AbortTransaction();
         }
     }
 }

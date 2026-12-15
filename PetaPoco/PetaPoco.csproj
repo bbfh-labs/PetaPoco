@@ -1,32 +1,33 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net40;net45;netstandard2.0;netstandard2.1</TargetFrameworks>
+    <TargetFrameworks>netstandard2.0;netstandard2.1;net10.0</TargetFrameworks>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Version>1.0.0-preview.1</Version>
+    <!-- Preserve the upstream binary identity independently of BBFH SemVer. -->
+    <AssemblyVersion>6.0.683.0</AssemblyVersion>
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <PackageValidationBaselineName>PetaPoco.Compiled</PackageValidationBaselineName>
+    <PackageValidationBaselineVersion>6.0.683</PackageValidationBaselineVersion>
+    <Authors>BBFH Labs, Collaborating Platypus</Authors>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageReadmeFile>DISTRIBUTION.md</PackageReadmeFile>
     <AssemblyTitle>PetaPoco</AssemblyTitle>
-    <Description>A Tiny ORMish thing for your POCO's.</Description>
-    <Company>Collaborating Platypus</Company>
+    <Description>BBFH Labs distribution of CollaboratingPlatypus/PetaPoco based on 86b10d9.</Description>
+    <Company>BBFH Labs</Company>
     <Product>PetaPoco</Product>
     <Copyright>Collaborating Platypus</Copyright>
-    <PackageProjectUrl>https://github.com/CollaboratingPlatypus/PetaPoco</PackageProjectUrl>
-    <PackageLicenseUrl>https://github.com/CollaboratingPlatypus/PetaPoco/blob/master/LICENSE.txt</PackageLicenseUrl>
-    <RepositoryUrl>https://github.com/CollaboratingPlatypus/PetaPoco</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/bbfh-labs/PetaPoco</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/bbfh-labs/PetaPoco</RepositoryUrl>
     <PackageTags>PetaPoco Peta Poco Peta-Poco ORM-Micro Micro-ORM ORM ORMMicro MicroORM MySql MariaDB MySqlConnector Firebird SQLite Postgres PostgreSQL SqlServer MSSQL Oracle OracleDatabase RDBMS DBMS Relational Database DAL SQL Easy MVC MVC4 MVC5 MVC6</PackageTags>
-    <PackageIconUrl>https://raw.githubusercontent.com/CollaboratingPlatypus/PetaPoco/master/Media/Logo2/PetaPocoLogo2Nuget.png</PackageIconUrl>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
-    <PackageId>PetaPoco.Compiled</PackageId>
-    <DefineConstants Condition="'$(TargetFramework)' != 'net40'">ASYNC</DefineConstants>
+    <PackageId>BBFH.PetaPoco</PackageId>
+    <DefineConstants>$(DefineConstants);ASYNC</DefineConstants>
   </PropertyGroup>
 
-  <ItemGroup Condition=" '$(TargetFrameworkIdentifier)' == '.NETFramework' ">
-    <Reference Include="System.Configuration" />
-  </ItemGroup>
-
-  <ItemGroup Condition=" '$(TargetFrameworkIdentifier)' == '.NETFramework' ">
-    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.2">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
+  <!-- Compare retained assets with upstream, excluding only the retired Framework targets. -->
+  <ItemGroup>
+    <PackageValidationBaselineFrameworkToIgnore Include="net40;net45" />
   </ItemGroup>
 
   <ItemGroup>
@@ -40,4 +41,8 @@
     <PackageReference Include="System.Reflection.Emit.Lightweight" Version="4.7.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="../DISTRIBUTION.md;../LICENSE.txt;../Apache-2.0.txt" Pack="true" PackagePath="/" />
+    <None Include="BBFH.PetaPoco.targets" Pack="true" PackagePath="buildTransitive/" />
+  </ItemGroup>
 </Project>

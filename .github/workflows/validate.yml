@@ -1,0 +1,90 @@
+name: Validate and package
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+    tags: ['bbfh-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            postgres: '17'
+            artifact: validation-ubuntu-latest
+          - os: ubuntu-latest
+            postgres: '18'
+            artifact: validation-postgres-18
+          - os: windows-latest
+            artifact: validation-windows-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify release commit and package version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          version=$(dotnet msbuild PetaPoco/PetaPoco.csproj -getProperty:Version | tr -d '\r')
+          test "$GITHUB_REF_NAME" = "bbfh-v$version"
+      - name: Windows .NET 10 build and tests
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./build.ps1
+      - name: Linux build, tests and installed-package checks
+        if: runner.os == 'Linux'
+        env:
+          POSTGRES_VERSION: ${{ matrix.postgres }}
+          PETAPOCO_TEST: Host=127.0.0.1;Port=55432;Username=postgres;Password=local;Database=postgres
+        run: |
+          docker compose -f compose.postgres.yml up -d --wait
+          set -o pipefail
+          ./build.sh | tee validation.log
+          if [[ "$POSTGRES_VERSION" == 18 ]]; then
+            dotnet publish validation/Projection -c Release -r linux-x64 -p:NativeProbe=true -o artifacts/native
+            artifacts/native/Projection
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            artifacts/*.trx
+            artifacts/*.nupkg
+            artifacts/conflict.log
+            validation.log
+
+  publish:
+    needs: validate
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/bbfh-v') && vars.APPROVED_AZURE_TAG == github.ref_name
+    runs-on: ubuntu-latest
+    environment: azure-artifacts
+    steps:
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/download-artifact@v4
+        with:
+          name: validation-ubuntu-latest
+      - name: Push validated package to Azure Artifacts
+        env:
+          FEED: ${{ vars.AZURE_FEED_URL }}
+          NuGetPackageSourceCredentials_Azure: Username=bbfh;Password=${{ secrets.AZURE_FEED_PAT }};ValidAuthenticationTypes=Basic
+        run: |
+          [[ "$FEED" == https://pkgs.dev.azure.com/* ]] || exit 1
+          [[ "$NuGetPackageSourceCredentials_Azure" != *'Password=;'* ]] || exit 1
+          test -f "artifacts/BBFH.PetaPoco.${GITHUB_REF_NAME#bbfh-v}.nupkg"
+          dotnet nuget add source "$FEED" --name Azure
+          dotnet nuget push "artifacts/BBFH.PetaPoco.${GITHUB_REF_NAME#bbfh-v}.nupkg" --source Azure --api-key Azure
