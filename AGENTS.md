@@ -31,6 +31,7 @@ data, secrets and external services in tests.
 - Run `dotnet run --project validation/Benchmarks -c Release --no-build`
   after building. Compare repeated runs on the same host for hot paths.
   Investigate latency or allocation regressions. Include raw results in PRs.
+- Run `./validation/Comparison/run.sh` on Linux for the four-client PostgreSQL 17/18 comparison. Keep benchmark changes separate from production optimizations.
 
 Review dependency advisories, licenses and lock diffs. Justify additions.
 Refresh intentional changes with `dotnet restore --force-evaluate` on

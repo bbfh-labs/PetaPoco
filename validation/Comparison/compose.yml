@@ -1,0 +1,17 @@
+x-server: &server
+  environment:
+    POSTGRES_PASSWORD: local-benchmark
+  healthcheck:
+    test: ["CMD", "pg_isready", "-U", "postgres"]
+    interval: 2s
+    timeout: 3s
+    retries: 30
+services:
+  pg17:
+    <<: *server
+    image: postgres:17
+    ports: ["127.0.0.1:55437:5432"]
+  pg18:
+    <<: *server
+    image: postgres:18
+    ports: ["127.0.0.1:55438:5432"]
