@@ -14,7 +14,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        include:
+          - os: ubuntu-latest
+            postgres: '17'
+            artifact: validation-ubuntu-latest
+          - os: ubuntu-latest
+            postgres: '18'
+            artifact: validation-postgres-18
+          - os: windows-latest
+            artifact: validation-windows-latest
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -31,21 +39,14 @@ jobs:
           git merge-base --is-ancestor HEAD origin/main
           version=$(dotnet msbuild PetaPoco/PetaPoco.csproj -getProperty:Version | tr -d '\r')
           test "$GITHUB_REF_NAME" = "bbfh-v$version"
-      - name: Windows compatibility build and tests
+      - name: Windows .NET 10 build and tests
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./build.ps1
-      - name: Check both Framework binaries on the Windows desktop CLR
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          foreach ($target in 'net40','net45') {
-            powershell.exe -NoProfile -File ./validation/framework.ps1 -Target $target
-            if ($LASTEXITCODE) { throw "Framework check failed for $target" }
-          }
       - name: Linux build, tests and installed-package checks
         if: runner.os == 'Linux'
         env:
+          POSTGRES_VERSION: ${{ matrix.postgres }}
           PETAPOCO_TEST: Host=127.0.0.1;Port=55432;Username=postgres;Password=local;Database=postgres
         run: |
           docker compose -f compose.postgres.yml up -d --wait
@@ -54,7 +55,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: validation-${{ matrix.os }}
+          name: ${{ matrix.artifact }}
           path: |
             artifacts/*.trx
             artifacts/*.nupkg

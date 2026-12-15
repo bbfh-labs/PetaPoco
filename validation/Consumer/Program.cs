@@ -32,7 +32,7 @@ using (var db = new Database(cs, new PostgreSQLDatabaseProvider()))
     await db.ExecuteAsync("""
         CREATE TEMP TABLE events (
           id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-          title text, token uuid, occurred timestamptz, state integer)
+          title text, token uuid UNIQUE, occurred timestamptz, state integer)
         """);
     var row = new Event { Token = Guid.NewGuid(), Occurred = DateTime.UnixEpoch, State = Status.Live };
     var key = await db.InsertAsync(row);
@@ -57,6 +57,20 @@ using (var db = new Database(cs, new PostgreSQLDatabaseProvider()))
     await db.ExecuteAsync("DELETE FROM events");
     await db.AbortTransactionAsync();
     Check(db.ExecuteScalar<int>("SELECT count(*)::int FROM events") == 2, "async rollback");
+    // A constraint error aborts the PostgreSQL transaction. Roll back before reusing it.
+    await db.BeginTransactionAsync();
+    try
+    {
+        await db.ExecuteAsync("UPDATE events SET title = @0 WHERE id = @1", "temporary", row.Id);
+        await db.ExecuteAsync("INSERT INTO events(token) VALUES (@0)", row.Token);
+        throw new InvalidOperationException("Duplicate UUID accepted");
+    }
+    catch (PostgresException error) when (error.SqlState == PostgresErrorCodes.UniqueViolation)
+    {
+        await db.AbortTransactionAsync();
+    }
+    Check((await db.SingleAsync<Event>(row.Id)).Name == row.Name, "constraint failure rollback and reuse");
+
     using (var cancel = new CancellationTokenSource())
     {
         cancel.Cancel();

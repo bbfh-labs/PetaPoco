@@ -1,12 +1,10 @@
 # Priorities
 
-1. **Compatibility and data integrity.** Isolate and upgrade the legacy
-   netcoreapp2.1/net472 provider suites (including Npgsql 4 and MySqlConnector
-   1). Keep Framework targets until consumer inventory and approval. Add
-   PostgreSQL version coverage, timestamp boundaries, arrays, ranges,
-   cancellation under load, nested rollback, failed commit and externally
-   owned connections. Audit token forwarding, async disposal and cache
-   concurrency. Keep Database instances scoped to one operation.
+1. **PostgreSQL data integrity on modern .NET.** Expand PostgreSQL 17/18
+   tests with timestamp boundaries, ranges, cancellation under load, nested
+   rollback and failed commit. Audit token forwarding, async disposal and
+   cache concurrency. Keep Database instances scoped to one operation.
+   Keep legacy test dependencies isolated from production and modern CI.
 2. **Measured incremental work.** Profile cache keys, boxing, parameter
    expansion and emitted materializers. Compare latency and allocations
    before changing cache lifetimes. Test bounded transactional batch

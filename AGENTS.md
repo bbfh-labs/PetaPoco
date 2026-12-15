@@ -2,10 +2,12 @@
 
 This is critical production infrastructure. Protect correctness, data integrity,
 backward compatibility and predictable performance before adding features.
+Prioritize modern .NET on Linux with PostgreSQL and Npgsql. Keep all providers.
+Maintain net10.0, netstandard2.0 and netstandard2.1. Framework and SQL Server
+runtime compatibility are outside the primary test matrix.
 Keep Database as the orchestration layer, dialects in providers, and mapping
 policy in mappers. Preserve namespace, assembly identity, public APIs, SQL,
-parameter ordering, null semantics, connection ownership and all target
-frameworks and providers. Regression-test changes before implementation.
+parameter ordering, null semantics, connection ownership and provider behavior. Regression-test changes before implementation.
 
 ## Branches
 

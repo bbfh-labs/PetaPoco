@@ -5,6 +5,10 @@ extended upstream by Wade Baglin, Aaron Sherber and contributors.
 See [package and attribution notes](DISTRIBUTION.md), [agent conventions](AGENTS.md)
 and [roadmap](ROADMAP.md).
 
+The primary runtime is .NET 10 on Linux with PostgreSQL and Npgsql.
+The package also targets .NET Standard 2.0 and 2.1 and retains all providers.
+There are no dedicated .NET Framework binaries.
+
 ## Build and verify
 
 Install the .NET 10 SDK (latest stable 10.0 feature band), Git and Bash.
@@ -21,13 +25,13 @@ dotnet run --project validation/Benchmarks -c Release --no-build
 docker compose -f compose.postgres.yml down -v
 ```
 
-Cloud workers without Docker can use a disposable PostgreSQL 17 instance
+Linux CI tests PostgreSQL 17 and 18. Compose defaults to 17. To test 18,
+set `POSTGRES_VERSION=18` before starting a fresh disposable database.
+Cloud workers without Docker can use a disposable PostgreSQL instance
 or omit PETAPOCO_TEST for database-free tests. Restore requires NuGet access.
 The same PostgreSQL checks run against BBFH and PetaPoco.Compiled 6.0.683.
-Both OS jobs verify assembly identity and reject transitive package conflicts.
-Windows also exercises both Framework DLLs on the installed desktop CLR.
-Pack validates public APIs against upstream. Four upstream async interface
-differences between net40 and net45 are recorded in CompatibilitySuppressions.xml. PowerShell accepts
+Linux and Windows builds verify assembly identity and reject transitive package conflicts.
+Pack validates the retained public APIs against upstream. PowerShell accepts
 the same connection string via `$env:PETAPOCO_TEST`. The sample restores
 the freshly built package from artifacts/ into an isolated cache. Its
 local package hash changes per build, so only library, unit, upstream and benchmark
@@ -88,7 +92,7 @@ For configuration documentation, code examples, and other general usage informat
 * Includes T4 templates to automatically generate POCO classes for you. (V5)
 * Hooks for logging exceptions, installing value converters and mapping columns to properties without attributes.
 * Works with SQL Server, SQL Server CE, MS Access, SQLite, MySQL, MariaDB, Firebird, and PostgreSQL. (Oracle is supported but does not have integration tests).
-* Works under Net Standard 2.0, .NET 4.0/4.5+ or Mono 2.8 and later.
+* Targets .NET 10 and .NET Standard 2.0/2.1.
 * Has [Xunit] unit tests.
 * Has supported DBs integration tests.
 * OpenSource (MIT License or Apache 2.0)

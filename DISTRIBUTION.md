@@ -2,7 +2,9 @@
 
 BBFH Labs maintains this Apache-2.0 distribution of [PetaPoco](https://github.com/CollaboratingPlatypus/PetaPoco/tree/86b10d9ec36e81924cd225b9d0c6193f049e5e0a).
 The initial version is 1.0.0-preview.1. BBFH versions follow independent SemVer.
-We added a .NET 10 build alongside .NET Standard 2.0/2.1 and Framework 4.0/4.5.
+The package targets .NET 10 and .NET Standard 2.0/2.1. The upstream net40 and
+net45 assets and their configuration-specific APIs are omitted. All database
+providers remain available. Validation prioritizes PostgreSQL on modern .NET.
 
 Remove PetaPoco.Compiled and PetaPoco before installing BBFH.PetaPoco from
 your configured feed. Retain `using PetaPoco;` and your ADO.NET provider.
