@@ -163,6 +163,28 @@ For optional publication set its AZURE_FEED_URL (https://pkgs.dev.azure.com/...)
 and explicitly set repository variable APPROVED_AZURE_TAG to that exact tag
 before tagging. Clear it afterward. Never commit feed credentials.
 
+### Private release candidates
+
+Prepare a private Azure Artifacts feed and a GitHub environment named
+`azure-artifacts-prerelease` with required reviewers. In that environment set
+`AZURE_RC_FEED_URL` to the Azure DevOps NuGet v3 index URL and
+`AZURE_RC_FEED_PAT` to a secret scoped for publishing to that feed.
+Keep these separate from the stable feed. Protect the `bbfh-rc-v*` tag pattern.
+
+After reviewing a candidate on develop, set the repository variable
+`APPROVED_AZURE_RC_TAG` to its exact tag before pushing it. For example,
+version `1.0.0-rc.2` uses `bbfh-rc-v1.0.0-rc.2`. Choose a commit containing
+this workflow. The tag must point to a commit reachable from develop.
+CI checks the version and ancestry, runs the entire matrix and uploads
+the validated package before the environment approval step. Clear the
+approval variable after the run. A tag without prior authorization only
+validates and packages. Run `bash scripts/test-release.sh` to test tag
+validation locally without publishing.
+
+Keep stable releases on main. Verify application regressions, staging
+load and transaction recovery before setting a stable version. A stable
+tag must match the committed three-part version without a suffix.
+
 ## Upstream reference
 
 ### Documentation
