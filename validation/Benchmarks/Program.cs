@@ -5,6 +5,12 @@ using PetaPoco;
 using PetaPoco.Core;
 using PetaPoco.Providers;
 
+if (args is ["--batch"])
+{
+    await BatchProbe.Run();
+    return;
+}
+
 if (args is ["--lookup", var variant, var round])
 {
     await LookupProbe.Run(variant, int.Parse(round));
