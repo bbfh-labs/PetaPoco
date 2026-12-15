@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-dotnet restore validation/Unit --locked-mode
+dotnet restore PetaPoco.sln --locked-mode
+dotnet build PetaPoco.Tests.Integration --no-restore -c Release
 dotnet restore validation/Benchmarks --locked-mode
-dotnet test validation/Unit --no-restore -c Release --logger trx --results-directory artifacts
+dotnet test PetaPoco.Tests.Unit --no-restore -c Release --logger trx --results-directory artifacts
 dotnet pack PetaPoco --no-restore -c Release -o artifacts
 dotnet build validation/Benchmarks --no-restore -c Release
 

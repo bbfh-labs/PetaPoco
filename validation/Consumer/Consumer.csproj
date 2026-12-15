@@ -7,6 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="BBFH.PetaPoco" Version="[1.0.0-preview.1]" />
-    <PackageReference Include="Npgsql" Version="[10.0.4]" />
+    <PackageReference Include="Npgsql" Version="[11.0.0]" />
   </ItemGroup>
 </Project>

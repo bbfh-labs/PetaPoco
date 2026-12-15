@@ -9,6 +9,6 @@
   <ItemGroup>
     <Compile Include="../Consumer/Program.cs" Link="Program.cs" />
     <PackageReference Include="PetaPoco.Compiled" Version="[6.0.683]" />
-    <PackageReference Include="Npgsql" Version="[10.0.4]" />
+    <PackageReference Include="Npgsql" Version="[11.0.0]" />
   </ItemGroup>
 </Project>

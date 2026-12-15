@@ -14,8 +14,8 @@ There are no dedicated .NET Framework binaries.
 Install the .NET 10 SDK (latest stable 10.0 feature band), Git and Bash.
 Run `./build.sh` or `./build.ps1` (PowerShell 7 and Git for Windows).
 These commands build all library targets, run the modern unit suite and
-pack into artifacts/. The original solution retains legacy test dependencies
-and is outside this path. Use the following for disposable PostgreSQL checks.
+pack into artifacts/. The provider test project builds on .NET 10
+and its external database suites run separately. Use the following for disposable PostgreSQL checks.
 
 ```bash
 docker compose -f compose.postgres.yml up -d --wait
@@ -34,7 +34,7 @@ Linux and Windows builds verify assembly identity and reject transitive package 
 Pack validates the retained public APIs against upstream. PowerShell accepts
 the same connection string via `$env:PETAPOCO_TEST`. The sample restores
 the freshly built package from artifacts/ into an isolated cache. Its
-local package hash changes per build, so only library, unit, upstream and benchmark
+local package hash changes per build, so only solution, upstream and benchmark
 graphs use committed locks. Install from an application directory with
 `dotnet add package BBFH.PetaPoco --version 1.0.0-preview.1 --source /absolute/path/to/artifacts`.
 
