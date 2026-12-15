@@ -5,6 +5,12 @@ using PetaPoco;
 using PetaPoco.Core;
 using PetaPoco.Providers;
 
+if (args is ["--lookup", var variant, var round])
+{
+    await LookupProbe.Run(variant, int.Parse(round));
+    return;
+}
+
 static void Measure(string name, Action operation, int count = 100000)
 {
     for (int i = 0; i < Math.Min(count, 5000); i++) operation();
