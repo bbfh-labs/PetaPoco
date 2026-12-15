@@ -22,6 +22,18 @@ static void Measure(string name, Action operation, int count = 100000)
     Console.WriteLine($"{name,-26} {samples[3],10:F1} ns/op {bytes / (7.0 * count),9:F1} B/op");
 }
 
+if (args is ["--events"])
+{
+    await EventProbe.Run();
+    return;
+}
+
+if (args is ["--durable"])
+{
+    await DurableProbe.Run();
+    return;
+}
+
 if (args is ["--mixed"])
 {
     await MixedProbe.Run();
