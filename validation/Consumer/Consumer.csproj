@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="BBFH.PetaPoco" Version="[1.0.0-preview.1]" />
+    <PackageReference Include="BBFH.PetaPoco" Version="[1.0.0-rc.1]" />
     <PackageReference Include="Npgsql" Version="[11.0.0]" />
   </ItemGroup>
 </Project>

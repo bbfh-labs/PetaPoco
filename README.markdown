@@ -38,7 +38,7 @@ the same connection string via `$env:PETAPOCO_TEST`. The sample restores
 the freshly built package from artifacts/ into an isolated cache. Its
 local package hash changes per build, so only solution, projection, upstream and benchmark
 graphs use committed locks. Install from an application directory with
-`dotnet add package BBFH.PetaPoco --version 1.0.0-preview.1 --source /absolute/path/to/artifacts`.
+`dotnet add package BBFH.PetaPoco --version 1.0.0-rc.1 --source /absolute/path/to/artifacts`.
 
 ## Diagnostics and experiments
 
@@ -98,6 +98,36 @@ int updated = await db.BulkUpdateAsync("public.scans", existingScans,
 - On .NET 10 the existing ActivitySource emits PetaPoco.bulk_insert or
   PetaPoco.bulk_update around the command spans. See the
   [probes and results](validation/Benchmarks/phase3/README.md).
+
+### Ordered generated keys and upserts
+
+Use a unique, immutable application key such as a badge UUID. Supply that
+column separately and omit the generated column from all inputs.
+
+```csharp
+var badge = PostgreSqlColumn<Scan>.Create("badge_token", s => s.BadgeToken);
+var values = new[] { gate, seen };
+IReadOnlyList<long> ids = await db.BulkUpsertReturningAsync<Scan, long>(
+    "public.scans", scans, badge, values, "id", cancellationToken: token);
+```
+
+- `BulkInsertReturningAsync<T, TId>` inserts only. A unique constraint
+  violation rolls back the entire operation. An empty value column list is
+  valid when the correlation key alone is sufficient for insertion.
+- `BulkUpsertAsync` returns an affected count. `BulkUpsertReturningAsync<T, TId>`
+  returns existing or new identifiers. Both require a non-deferrable unique
+  index on the single key and overwrite every supplied non-key column on
+  conflict, including nulls. Use consistent key order across writers to
+  reduce deadlock risk. Sequence gaps on conflicts or rollback are normal.
+- Keys and generated results must be non-null int, long or Guid values.
+  Match TId exactly to the PostgreSQL column type. The returning methods
+  join by key and sort by input ordinality. They return one value per row
+  in enumeration order, leaving the original objects untouched. Keep the
+  key unchanged in triggers. Missing, null or ambiguous results abort the
+  transaction. Input keys and returned values require O(n) client memory.
+  Results from an outer transaction are provisional until its commit.
+- The .NET 10 upsert activity is `PetaPoco.bulk_upsert`. See
+  [committed write and registration measurements](validation/Benchmarks/phase4/README.md).
 
 ## Release
 
