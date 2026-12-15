@@ -17,11 +17,12 @@
 
 ## Experiments and decision points
 
-- [Batches](validation/Consumer/BatchChecks.cs) compare 128-row chunks using
-  PostgreSQL arrays and binary COPY. Both paths exercise triggers, generated
-  keys, bounded updates and rollback. COPY has no per-row RETURNING result.
-  Keep bulk operations separate from CRUD pending throughput and failure-mode
-  measurements on representative schemas.
+- Explicit PostgreSQL array writes now have [transaction checks](validation/Consumer/BulkChecks.cs)
+  and [write, pool and mapping measurements](validation/Benchmarks/phase3/README.md).
+  [Phase 4](validation/Benchmarks/phase4/README.md) measures concurrent committed
+  writes with generated IDs and conflicting upserts. Next, test replication,
+  real network latency, longer contention windows and retry reconciliation.
+  Binary COPY remains experimental. It has no per-row RETURNING result.
 - [Generated mapping](validation/Projection) uses a private compiler generator
   and a statically registered PostgreSQL factory. It checks two known join
   segments, aliases, a mapper converter, nulls and unsupported shapes. The JIT

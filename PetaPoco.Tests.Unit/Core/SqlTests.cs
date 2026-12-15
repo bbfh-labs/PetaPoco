@@ -16,6 +16,14 @@ namespace PetaPoco.Tests.Unit.Core
         }
 
         [Fact]
+        public void ClauseItemsPreserveOrderAndStringConversion()
+        {
+            var query = Sql.Builder.Select("region", 1).From("records").GroupBy("region").OrderBy("region", 1);
+            Assert.Equal("SELECT region, 1\nFROM records\nGROUP BY region\nORDER BY region, 1", query.SQL);
+            Assert.Throws<NullReferenceException>(() => { Sql.Builder.Select(new object[] { null }); });
+        }
+
+        [Fact]
         public void Append_GivenSimpleStrings_ShouldBeValid()
         {
             _sql.Append("LINE 1");

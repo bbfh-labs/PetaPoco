@@ -1,0 +1,5 @@
+<Project>
+  <PropertyGroup>
+    <PetaPocoVersion>1.0.0-rc.2</PetaPocoVersion>
+  </PropertyGroup>
+</Project>

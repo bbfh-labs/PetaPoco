@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Text;
 using PetaPoco.Internal;
 
@@ -174,7 +173,7 @@ namespace PetaPoco
         /// <returns>This Sql builder instance, allowing for fluent style concatenation.</returns>
         public Sql OrderBy(params object[] columns)
         {
-            return Append(new Sql("ORDER BY " + string.Join(", ", (from x in columns select x.ToString()).ToArray())));
+            return Append(new Sql("ORDER BY " + JoinItems(columns)));
         }
 
         /// <summary>
@@ -184,7 +183,7 @@ namespace PetaPoco
         /// <returns>This Sql builder instance, allowing for fluent style concatenation.</returns>
         public Sql Select(params object[] columns)
         {
-            return Append(new Sql("SELECT " + string.Join(", ", (from x in columns select x.ToString()).ToArray())));
+            return Append(new Sql("SELECT " + JoinItems(columns)));
         }
 
         /// <summary>
@@ -194,7 +193,7 @@ namespace PetaPoco
         /// <returns>This Sql builder instance, allowing for fluent style concatenation.</returns>
         public Sql From(params object[] tables)
         {
-            return Append(new Sql("FROM " + string.Join(", ", (from x in tables select x.ToString()).ToArray())));
+            return Append(new Sql("FROM " + JoinItems(tables)));
         }
 
         /// <summary>
@@ -204,7 +203,17 @@ namespace PetaPoco
         /// <returns>This Sql builder instance, allowing for fluent style concatenation.</returns>
         public Sql GroupBy(params object[] columns)
         {
-            return Append(new Sql("GROUP BY " + string.Join(", ", (from x in columns select x.ToString()).ToArray())));
+            return Append(new Sql("GROUP BY " + JoinItems(columns)));
+        }
+
+        private static string JoinItems(object[] items)
+        {
+            if (items == null)
+                throw new ArgumentNullException("source");
+            if (items.Length == 1)
+                return items[0].ToString();
+
+            return string.Join(", ", Array.ConvertAll(items, item => item.ToString()));
         }
 
         private SqlJoinClause Join(string joinType, string table)

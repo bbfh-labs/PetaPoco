@@ -1,6 +1,7 @@
 using System;
 using System.Data;
 using System.Data.Common;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace PetaPoco.Utilities
@@ -12,6 +13,7 @@ namespace PetaPoco.Utilities
     /// <typeparam name="T">The POCO type representing a single result record.</typeparam>
     public class AsyncReader<T> : IAsyncReader<T>
     {
+        private readonly CancellationToken _token;
         private readonly bool _isAsync;
         private readonly Func<IDataReader, T> _pocoFactory;
         private IDatabase _db;
@@ -39,6 +41,13 @@ namespace PetaPoco.Utilities
             _isAsync = reader is DbDataReader;
         }
 
+        internal AsyncReader(IDatabase database, IDbCommand cmd, IDataReader reader,
+            Func<IDataReader, T> pocoFactory, CancellationToken token)
+            : this(database, cmd, reader, pocoFactory)
+        {
+            _token = token;
+        }
+
         /// <inheritdoc/>
         public T Poco { get; private set; }
 
@@ -50,7 +59,8 @@ namespace PetaPoco.Utilities
 
             Poco = default(T);
 
-            var hasRecords = _isAsync ? await Reader.ReadAsync() : _reader.Read();
+            _token.ThrowIfCancellationRequested();
+            var hasRecords = _isAsync ? await Reader.ReadAsync(_token).ConfigureAwait(false) : _reader.Read();
 
             if (hasRecords)
                 Poco = _pocoFactory(_reader);
@@ -66,14 +76,32 @@ namespace PetaPoco.Utilities
         /// </summary>
         public void Dispose()
         {
-            _reader?.Dispose();
-            _reader = null;
-
-            _cmd?.Dispose();
-            _cmd = null;
-
-            _db?.CloseSharedConnection();
+            var db = _db;
+            var cmd = _cmd;
+            var reader = _reader;
             _db = null;
+            _cmd = null;
+            _reader = null;
+            Release(db, cmd, reader);
+        }
+
+        internal static void Release(IDatabase db, IDbCommand cmd, IDataReader reader)
+        {
+            try
+            {
+                reader?.Dispose();
+            }
+            finally
+            {
+                try
+                {
+                    cmd?.Dispose();
+                }
+                finally
+                {
+                    db?.CloseSharedConnection();
+                }
+            }
         }
 
         /// <summary>

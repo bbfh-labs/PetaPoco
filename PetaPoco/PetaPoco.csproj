@@ -1,9 +1,10 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../PetaPoco.Version.props" />
 
   <PropertyGroup>
     <TargetFrameworks>netstandard2.0;netstandard2.1;net10.0</TargetFrameworks>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <Version>1.0.0-preview.1</Version>
+    <Version>$(PetaPocoVersion)</Version>
     <!-- Preserve the upstream binary identity independently of BBFH SemVer. -->
     <AssemblyVersion>6.0.683.0</AssemblyVersion>
     <EnablePackageValidation>true</EnablePackageValidation>

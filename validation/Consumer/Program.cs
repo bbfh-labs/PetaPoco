@@ -123,7 +123,11 @@ await using (var external = new NpgsqlConnection(cs))
 
 #if !UPSTREAM
 await TransactionChecks.Run(cs);
+await LookupChecks.Run(cs);
 await BatchChecks.Run(cs);
+await BulkChecks.Run(cs);
+await ReturningChecks.Run(cs);
+await CombinedChecks.Run(cs);
 await DiagnosticChecks.Run(cs);
 #endif
 

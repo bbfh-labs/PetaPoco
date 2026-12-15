@@ -31,15 +31,16 @@ data, secrets and external services in tests.
 - Run `dotnet run --project validation/Benchmarks -c Release --no-build`
   after building. Compare repeated runs on the same host for hot paths.
   Investigate latency or allocation regressions. Include raw results in PRs.
+- Run `./validation/Comparison/run.sh` on Linux for the four-client PostgreSQL 17/18 comparison. Keep benchmark changes separate from production optimizations.
 
 Review dependency advisories, licenses and lock diffs. Justify additions.
 Refresh intentional changes with `dotnet restore --force-evaluate` on
-PetaPoco.sln, validation/Benchmarks, validation/Projection and validation/Upstream. Keep parameters separate from SQL.
+PetaPoco.sln, validation/Benchmarks, validation/Projection, validation/Comparison/Reference and validation/Upstream. Keep parameters separate from SQL.
 Use `dotnet list PetaPoco.sln package --outdated` and check validation
 projects separately. Treat high and critical audit warnings as build failures.
 Never log credentials or sensitive parameter values. Do not publish manually.
 
-Update setup, package notes and roadmap when relevant. Document public APIs.
+Keep the local package version in PetaPoco.Version.props. Update setup, package notes and roadmap when relevant. Document public APIs.
 PRs should explain the failure or goal, affected targets/providers, tests,
 unverified cases and rollback risks. Separate architectural and formatting
 changes. Require human review for releases and compatibility decisions.

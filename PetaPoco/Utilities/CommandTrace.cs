@@ -21,6 +21,9 @@ namespace PetaPoco.Internal
         public static CommandTrace Start() =>
             new CommandTrace(Source.StartActivity("PetaPoco.command", ActivityKind.Client));
 
+        public static CommandTrace StartBulk(bool update, bool upsert) =>
+            new CommandTrace(Source.StartActivity(upsert ? "PetaPoco.bulk_upsert" : update ? "PetaPoco.bulk_update" : "PetaPoco.bulk_insert", ActivityKind.Internal));
+
         public void Complete() => _completed = true;
 
         public void Dispose()

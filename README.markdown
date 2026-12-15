@@ -5,6 +5,8 @@ extended upstream by Wade Baglin, Aaron Sherber and contributors.
 See [package and attribution notes](DISTRIBUTION.md), [agent conventions](AGENTS.md)
 and [roadmap](ROADMAP.md).
 
+[Compare PostgreSQL client benchmarks](validation/Comparison/README.md) · [RC2 results](validation/Comparison/results/rc2/report.md)
+
 The primary runtime is .NET 10 on Linux with PostgreSQL and Npgsql.
 The package also targets .NET Standard 2.0 and 2.1 and retains all providers.
 There are no dedicated .NET Framework binaries.
@@ -37,8 +39,30 @@ Pack validates the retained public APIs against upstream. PowerShell accepts
 the same connection string via `$env:PETAPOCO_TEST`. The sample restores
 the freshly built package from artifacts/ into an isolated cache. Its
 local package hash changes per build, so only solution, projection, upstream and benchmark
-graphs use committed locks. Install from an application directory with
-`dotnet add package BBFH.PetaPoco --version 1.0.0-preview.1 --source /absolute/path/to/artifacts`.
+graphs use committed locks. The comparison reference host also uses a locked restore.
+The build checks that both local package consumers load the freshly built DLL. Install from an application directory with
+`dotnet add package BBFH.PetaPoco --version 1.0.0-rc.2 --source /absolute/path/to/artifacts`.
+
+## Streaming and lookup behavior
+
+On .NET 10 and .NET Standard 2.1, use the async stream for large reads.
+
+```csharp
+await foreach (var row in db.StreamAsync<Attendee>(
+    "SELECT * FROM attendees WHERE event_id = @0", eventId)
+    .WithCancellation(cancellationToken))
+{
+    await ExportAsync(row, cancellationToken);
+}
+```
+
+Enumeration holds a connection until completion, cancellation or early exit.
+Use one database instance per active operation. Cancellation passed to text
+queries now reaches execution and reader iteration. Async Single and First
+queries retain only the first mapped result while still consuming the reader
+to preserve mapping and error behavior. Use an explicit LIMIT when appropriate.
+
+See [lookup and PostgreSQL batch measurements](validation/Benchmarks/phase2/README.md).
 
 ## Diagnostics and experiments
 
@@ -60,9 +84,78 @@ artifacts/native/Projection
 The native probe uses SDK-specific compiler packs with a separate lock under
 obj/. The ordinary library still requires runtime code generation.
 
+## PostgreSQL bulk writes
+
+Use explicit column selectors for Npgsql scalar values. For example, given
+a Database using PostgreSQLDatabaseProvider, a collection of scans and a
+cancellation token, insert new scans or update existing scans by primary key.
+
+```csharp
+var id = PostgreSqlColumn<Scan>.Create("id", s => s.Id);
+var gate = PostgreSqlColumn<Scan>.Create("gate", s => s.Gate);
+var seen = PostgreSqlColumn<Scan>.Create("seen", s => s.SeenUtc);
+int inserted = await db.BulkInsertAsync("public.scans", newScans,
+    new[] { id, gate, seen }, batchSize: 128, cancellationToken: token);
+int updated = await db.BulkUpdateAsync("public.scans", existingScans,
+    id, new[] { gate, seen }, cancellationToken: token);
+```
+
+- Use simple case-sensitive ASCII names of up to 63 characters, optionally
+  schema-qualified for tables. Each component is quoted. Bindings use typed
+  PostgreSQL arrays and UNNEST. Selectors supply database-ready values.
+  Convert enums and custom types explicitly. Array-valued columns are unsupported.
+- Each call uses a transaction across all chunks (1–4096 rows per chunk).
+  Use an outer PetaPoco transaction to group calls. Once the nested scope
+  starts, failures and observed cancellation mark the whole transaction for
+  rollback. A successful nested call leaves the final commit to its owner.
+  Cancellation is checked before commit. Resolve uncertain commit outcomes
+  using durable keys before retrying.
+- Updates require a unique int, long or Guid key. The operation remembers
+  keys across chunks, using memory proportional to the number of rows.
+  Duplicate input keys fail. Missing or ambiguous matches and unexpected
+  affected counts raise DBConcurrencyException. Database errors propagate.
+- Both operations return affected counts. Omit generated columns. Generated
+  values are not assigned back. Database defaults, constraints and triggers
+  apply. Per-POCO mapper conventions, converters and CRUD callbacks are
+  bypassed. Command events still run once per chunk. Never share a Database
+  instance concurrently.
+- On .NET 10 the existing ActivitySource emits PetaPoco.bulk_insert or
+  PetaPoco.bulk_update around the command spans. See the
+  [probes and results](validation/Benchmarks/phase3/README.md).
+
+### Ordered generated keys and upserts
+
+Use a unique, immutable application key such as a badge UUID. Supply that
+column separately and omit the generated column from all inputs.
+
+```csharp
+var badge = PostgreSqlColumn<Scan>.Create("badge_token", s => s.BadgeToken);
+var values = new[] { gate, seen };
+IReadOnlyList<long> ids = await db.BulkUpsertReturningAsync<Scan, long>(
+    "public.scans", scans, badge, values, "id", cancellationToken: token);
+```
+
+- `BulkInsertReturningAsync<T, TId>` inserts only. A unique constraint
+  violation rolls back the entire operation. An empty value column list is
+  valid when the correlation key alone is sufficient for insertion.
+- `BulkUpsertAsync` returns an affected count. `BulkUpsertReturningAsync<T, TId>`
+  returns existing or new identifiers. Both require a non-deferrable unique
+  index on the single key and overwrite every supplied non-key column on
+  conflict, including nulls. Use consistent key order across writers to
+  reduce deadlock risk. Sequence gaps on conflicts or rollback are normal.
+- Keys and generated results must be non-null int, long or Guid values.
+  Match TId exactly to the PostgreSQL column type. The returning methods
+  join by key and sort by input ordinality. They return one value per row
+  in enumeration order, leaving the original objects untouched. Keep the
+  key unchanged in triggers. Missing, null or ambiguous results abort the
+  transaction. Input keys and returned values require O(n) client memory.
+  Results from an outer transaction are provisional until its commit.
+- The .NET 10 upsert activity is `PetaPoco.bulk_upsert`. See
+  [committed write and registration measurements](validation/Benchmarks/phase4/README.md).
+
 ## Release
 
-Update Version in the library and consumer reference together with package
+Update PetaPocoVersion in `PetaPoco.Version.props` together with package
 notes and upstream SHA. Promote develop to main through review. Tag a main
 commit `bbfh-v<Version>` for validated GitHub Actions artifacts. Protect
 release tags and require reviewers on the azure-artifacts environment.
