@@ -40,6 +40,45 @@ local package hash changes per build, so only solution, projection, upstream and
 graphs use committed locks. Install from an application directory with
 `dotnet add package BBFH.PetaPoco --version 1.0.0-preview.1 --source /absolute/path/to/artifacts`.
 
+## PostgreSQL bulk writes
+
+Use explicit column selectors for Npgsql scalar values. For example, given
+a Database using PostgreSQLDatabaseProvider, a collection of scans and a
+cancellation token, insert new scans or update existing scans by primary key.
+
+```csharp
+var id = PostgreSqlColumn<Scan>.Create("id", s => s.Id);
+var gate = PostgreSqlColumn<Scan>.Create("gate", s => s.Gate);
+var seen = PostgreSqlColumn<Scan>.Create("seen", s => s.SeenUtc);
+int inserted = await db.BulkInsertAsync("public.scans", newScans,
+    new[] { id, gate, seen }, batchSize: 128, cancellationToken: token);
+int updated = await db.BulkUpdateAsync("public.scans", existingScans,
+    id, new[] { gate, seen }, cancellationToken: token);
+```
+
+- Use simple case-sensitive ASCII names of up to 63 characters, optionally
+  schema-qualified for tables. Each component is quoted. Bindings use typed
+  PostgreSQL arrays and UNNEST. Selectors supply database-ready values.
+  Convert enums and custom types explicitly. Array-valued columns are unsupported.
+- Each call uses a transaction across all chunks (1–4096 rows per chunk).
+  Use an outer PetaPoco transaction to group calls. Once the nested scope
+  starts, failures and observed cancellation mark the whole transaction for
+  rollback. A successful nested call leaves the final commit to its owner.
+  Cancellation is checked before commit. Resolve uncertain commit outcomes
+  using durable keys before retrying.
+- Updates require a unique int, long or Guid key. The operation remembers
+  keys across chunks, using memory proportional to the number of rows.
+  Duplicate input keys fail. Missing or ambiguous matches and unexpected
+  affected counts raise DBConcurrencyException. Database errors propagate.
+- Both operations return affected counts. Omit generated columns. Generated
+  values are not assigned back. Database defaults, constraints and triggers
+  apply. Per-POCO mapper conventions, converters and CRUD callbacks are
+  bypassed. Command events still run once per chunk. Never share a Database
+  instance concurrently.
+- On .NET 10 the existing ActivitySource emits PetaPoco.bulk_insert or
+  PetaPoco.bulk_update around the command spans. See the
+  [probes and results](validation/Benchmarks/phase3/README.md).
+
 ## Diagnostics and experiments
 
 On .NET 10, subscribe to `BBFH.PetaPoco` using an ActivityListener or

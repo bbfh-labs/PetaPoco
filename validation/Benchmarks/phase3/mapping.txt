@@ -1,0 +1,24 @@
+flush + remap + read         131971.0 ns/op    5136.0 B/op
+metadata lookup                  60.6 ns/op       0.0 B/op
+cached factory + read           259.0 ns/op      56.0 B/op
+materialize                     165.7 ns/op      56.0 B/op
+typed projection                243.5 ns/op      56.0 B/op
+boxed projection                 63.0 ns/op      56.0 B/op
+SQL generation                 1509.8 ns/op    1856.0 B/op
+bind command                   1324.0 ns/op     864.0 B/op
+flush + remap + read         107627.0 ns/op    5136.0 B/op
+metadata lookup                  64.9 ns/op       0.0 B/op
+cached factory + read           250.3 ns/op      56.0 B/op
+materialize                     142.0 ns/op      56.0 B/op
+typed projection                 87.2 ns/op      56.0 B/op
+boxed projection                 60.9 ns/op      56.0 B/op
+SQL generation                 1485.0 ns/op    1856.0 B/op
+bind command                    847.4 ns/op     864.0 B/op
+flush + remap + read         125888.0 ns/op    5136.0 B/op
+metadata lookup                  68.0 ns/op       0.0 B/op
+cached factory + read           250.5 ns/op      56.0 B/op
+materialize                     141.8 ns/op      56.0 B/op
+typed projection                 83.7 ns/op      56.0 B/op
+boxed projection                 71.2 ns/op      56.0 B/op
+SQL generation                 1540.9 ns/op    1856.0 B/op
+bind command                    846.6 ns/op     864.0 B/op
