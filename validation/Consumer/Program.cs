@@ -125,6 +125,7 @@ await using (var external = new NpgsqlConnection(cs))
 await TransactionChecks.Run(cs);
 await BatchChecks.Run(cs);
 await BulkChecks.Run(cs);
+await ReturningChecks.Run(cs);
 await DiagnosticChecks.Run(cs);
 #endif
 
