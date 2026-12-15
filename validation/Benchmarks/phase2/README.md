@@ -76,3 +76,35 @@ with permission to create temporary tables. Run
 the 010d59e baseline. The script stages binaries in artifacts/, prints raw
 CSV and runs the batch comparison. To run just the client microbenchmarks,
 unset PETAPOCO_TEST and run `DOTNET_TieredCompilation=0 dotnet run -c Release --project validation/Benchmarks --no-build` after building.
+
+## Package comparison and longer lookup runs
+
+The [four-way rerun](comparison/report.md) used the Phase 1 harness from
+0366387 with the Phase 2 code at b834080. To reproduce on this branch, extract
+`git archive 0366387 validation/Comparison | tar -x` in a clean worktree
+without that directory, then run `bash validation/Comparison/run.sh`.
+The packaged BBFH client delivered 9,386 vs upstream's 10,581 requests/s
+on PostgreSQL 17 and 10,414 vs 10,064 on 18. BBFH P99 was higher on both.
+One [17 round](comparison/runs.csv) reached 7.905 ms P99.
+
+For a longer check, run `bash validation/Benchmarks/compare-lookups.sh --sustained`
+with the same environment variables as above. This enables tiered compilation
+and rotates the three DLLs over three rounds. Each of eight workers warms up
+for 2,000 requests then times 5,000. The [720,000 timed lookups](sustained.csv)
+use the temporary tables described above. The four-way harness uses a shared
+table, separate host builds and shorter runs. Multiple factors changed, so
+these experiments cannot attribute the difference to warmup alone.
+
+| PostgreSQL | DLL | Median requests/s | Median P99 ms | B/request | Client CPU µs/request |
+|---|---|---:|---:|---:|---:|
+| 17.12 | upstream | 9,772 | 2.823 | 3,849 | 105.8 |
+| 17.12 | before | 9,273 | 3.122 | 3,195 | 123.4 |
+| 17.12 | after | 10,225 | 2.681 | 2,170 | 100.4 |
+| 18.7 | upstream | 9,450 | 3.184 | 3,892 | 126.4 |
+| 18.7 | before | 9,547 | 3.079 | 3,212 | 121.3 |
+| 18.7 | after | 9,701 | 3.152 | 2,168 | 108.8 |
+
+Allocated bytes fell by about 32% versus the previous fork on both versions.
+The 7.905 ms round P99 did not recur. The median P99 improved on 17 and
+rose slightly on 18 versus the previous fork. Three rounds on a shared host
+give limited precision. Retest with a production-like mix and network latency.
